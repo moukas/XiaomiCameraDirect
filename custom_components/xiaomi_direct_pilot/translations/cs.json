@@ -76,7 +76,11 @@
           "c701_audio": "Mikrofon a hovor C701 (experimentální)",
           "c400_audio": "Mikrofon C400 (experimentální)",
           "aw300_audio": "Mikrofon AW300 (experimentální)",
-          "c400_low_resolution": "Kamery C400 s nižším rozlišením"
+          "c400_low_resolution": "Kamery C400 s nižším rozlišením",
+          "native_video": "Zachovat původní kodek videa"
+        },
+        "data_description": {
+          "native_video": "Předává video z kamery bez překódování. Některé prohlížeče H.265 nepřehrají."
         }
       }
     }

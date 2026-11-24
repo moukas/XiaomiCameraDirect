@@ -76,7 +76,11 @@
           "c701_audio": "C701 microphone and talkback (experimental)",
           "c400_audio": "C400 microphone (experimental)",
           "aw300_audio": "AW300 microphone (experimental)",
-          "c400_low_resolution": "C400 cameras to stream at lower resolution"
+          "c400_low_resolution": "C400 cameras to stream at lower resolution",
+          "native_video": "Keep the original video codec"
+        },
+        "data_description": {
+          "native_video": "Pass camera video through without re-encoding. Some browsers cannot play H.265."
         }
       }
     }

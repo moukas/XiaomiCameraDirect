@@ -25,6 +25,11 @@ Assistant to the cameras.
    The integration's experimental microphone options are off by default. See
    the [model capability matrix](docs/HA-CAMERA-CAPABILITIES.md) for audio and
    other features verified on each model.
+4. For a continuous stream consumed by a recorder such as Frigate, try **Keep
+   the original video codec** on one camera. This skips software video
+   encoding in HA Core and also changes the video that HA serves to viewers
+   of that camera. Check the recorder's input codec and playback on your
+   devices. Clear the camera from this option to restore H.264 compatibility.
 
 For a manual installation, copy the complete
 `custom_components/xiaomi_direct_pilot` directory into the Home Assistant

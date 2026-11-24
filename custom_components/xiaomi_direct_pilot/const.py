@@ -2,6 +2,7 @@
 
 DOMAIN = "xiaomi_direct_pilot"
 NAME = "Xiaomi Camera Direct"
+NATIVE_VIDEO = "native_video"
 C201_MODEL = "xiaomi.camera.c201"
 C701_MODEL = "chuangmi.camera.079ae2"
 C201_AUDIO = "c201_audio"

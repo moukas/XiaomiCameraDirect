@@ -10,9 +10,9 @@ import voluptuous as vol
 
 from .const import (
     AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_MODEL, C400_AUDIO, C400_LOW_RESOLUTION,
-    C400_MODEL, C701_AUDIO, C701_MODEL, DOMAIN, NAME,
+    C400_MODEL, C701_AUDIO, C701_MODEL, DOMAIN, NAME, NATIVE_VIDEO,
 )
-from .inventory import account_cameras, excluded_camera_ids, resolve_cameras
+from .inventory import QUALITY, account_cameras, excluded_camera_ids, resolve_cameras
 from .xiaomi_direct.account import AccountChallenge, AccountError, XiaomiAccount, create_client_session
 
 
@@ -146,6 +146,10 @@ class DirectCameraOptionsFlow(OptionsFlowWithReload):
             return self.async_create_entry(data={**user_input, "excluded_camera_ids": sorted(excluded)})
         selected = [key for key in choices if key not in excluded]
         fields = {vol.Required("camera_ids", default=selected): cv.multi_select(choices)}
+        stream_cameras = {item["device_id"]: item["name"] for item in cameras if item["model"] in QUALITY}
+        if stream_cameras:
+            native_video = [key for key in options.get(NATIVE_VIDEO, ()) if key in stream_cameras]
+            fields[vol.Optional(NATIVE_VIDEO, default=native_video)] = cv.multi_select(stream_cameras)
         if self.config_entry.data["region"] == "de":
             c201s = {item["device_id"]: item["name"] for item in cameras if item["model"] == C201_MODEL}
             if c201s:

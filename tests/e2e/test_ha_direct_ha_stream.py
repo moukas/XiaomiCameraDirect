@@ -261,22 +261,24 @@ class DirectHaStreamTest(unittest.IsolatedAsyncioTestCase):
                     return AudioPacket("opus", 48000, self.sequence * 40, microphone_packets[index])
                 return await self.read(timeout=timeout)
 
-        def fake_opener(_hass, config, _account, control, *, quality, entry, audio):
-            @asynccontextmanager
-            async def fake_open():
-                starts.append((config["model"], quality))
-                routes_used.append((str(config["camera_ip"]), str(config["source_ip"]), str(config["camera_lan"])))
-                audio_starts.append(audio)
-                video = FakeVideo()
-                control.set_video(video)
-                try:
-                    yield H264Video(video)
-                finally:
-                    control.set_video(None)
-                    closes.append(1)
-            return fake_open
+        async def fake_signed_session(_request, device_id):
+            return next(item["model"] for item in camera_inventory if item["did"] == device_id)
 
-        with tempfile.TemporaryDirectory() as temporary, patch.object(camera, "_video_opener", side_effect=fake_opener):
+        @asynccontextmanager
+        async def fake_open_video(camera_ip, source_ip, lan, model, *, quality, audio, preference):
+            starts.append((model, quality))
+            routes_used.append((str(camera_ip), str(source_ip), str(lan)))
+            audio_starts.append(audio)
+            try:
+                yield FakeVideo()
+            finally:
+                closes.append(1)
+
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(camera, "request_signed_session", fake_signed_session),
+            patch.object(camera, "open_video", fake_open_video),
+        ):
             config = Path(temporary)
             shutil.copytree(Path(camera.__file__).parent, config / "custom_components/xiaomi_direct_pilot",
                             ignore=shutil.ignore_patterns("__pycache__"))
@@ -311,6 +313,7 @@ stream:
                 account = SimpleNamespace(
                     user_id="mock-user", pass_token="mock-pass",
                     devices=AsyncMock(return_value={"list": camera_inventory}),
+                    request=AsyncMock(),
                     read_c201_settings=AsyncMock(return_value={
                         "camera_enabled": False, "night_shot": 2, "indicator_light": False,
                         "sd_card_status": 0, "sd_card_total": 128, "sd_card_used": 32,
@@ -439,6 +442,7 @@ stream:
 
                 with patch.object(xiaomi_direct_pilot, "create_account", return_value=SimpleNamespace(
                     devices=AsyncMock(return_value={}),
+                    request=AsyncMock(),
                     read_c201_settings=AsyncMock(return_value={"night_shot": 2, "indicator_light": False}),
                 )):
                     self.assertEqual((await submit_reauth("wrong-user"))["reason"], "wrong_account")
@@ -456,14 +460,21 @@ stream:
                         })
                     result = await options.async_configure(form["flow_id"], {
                         "camera_ids": ["mock-c201", "mock-c400"], "c400_low_resolution": ["mock-c400"],
+                        "native_video": ["mock-c400"],
                     })
                     self.assertEqual(result["type"], "create_entry")
                     await hass.async_block_till_done()
                     self.assertEqual(hass.states.get(c400_id).attributes["requested_video_profile"], 2)
                     self.assertEqual(starts, [("xiaomi.camera.c201", 0)])
-                    c400 = get_camera_from_entity_id(hass, c400_id)
-                    async with create_client_session() as client, client.get(await c400.stream_source(), timeout=5) as stream:
-                        self.assertEqual(await stream.content.readexactly(1), b"\x47")
+                    native_hls = await async_request_stream(hass, c400_id, "hls")
+                    native_url = f"http://127.0.0.1:{port}{native_hls}"
+                    async with create_client_session() as client, client.get(native_url, timeout=15) as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertIn("hvc1", await response.text())
+                    native_pixels = await asyncio.to_thread(
+                        ffmpeg, "-i", native_url, "-frames:v", "1", "-pix_fmt", "yuv420p", "-f", "rawvideo", "pipe:1",
+                    )
+                    self.assertEqual(len(native_pixels), 64 * 64 * 3 // 2)
                     self.assertEqual(starts, [("xiaomi.camera.c201", 0), ("chuangmi.camera.039a04", 2)])
 
                     form = await options.async_init(entry.entry_id)

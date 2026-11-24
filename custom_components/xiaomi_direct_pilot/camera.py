@@ -10,7 +10,7 @@ import voluptuous as vol
 
 from .const import (
     AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_AUDIO_PROFILE, C201_MODEL, C400_AUDIO, C400_LOW_RESOLUTION, C400_MODEL,
-    C701_AUDIO, C701_MODEL, DOMAIN,
+    C701_AUDIO, C701_MODEL, DOMAIN, NATIVE_VIDEO,
 )
 from .inventory import QUALITY, camera_device_info, create_account
 from .xiaomi_direct.account import AccountAuthorizationError, create_client_session
@@ -51,7 +51,7 @@ def camera_stream_settings(model, device_id, region, options):
     return quality, audio
 
 
-def _video_opener(hass, config, account=None, control=None, *, quality, entry=None, audio=False):
+def _video_opener(hass, config, account=None, control=None, *, quality, entry=None, audio=False, native_video=False):
     model = config.get("model")
     preference = "udp" if model == "chuangmi.camera.026c02" or (model == AW300_MODEL and audio) else "auto"
     if audio and model in {C201_MODEL, C701_MODEL}:
@@ -78,7 +78,7 @@ def _video_opener(hass, config, account=None, control=None, *, quality, entry=No
             if control is not None:
                 control.set_video(video)
             try:
-                yield H264Video(video)
+                yield video if native_video else H264Video(video)
             finally:
                 if control is not None:
                     control.set_video(None)
@@ -108,6 +108,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 _video_opener(
                     hass, config, entry.runtime_data.account, entry.runtime_data.ptz.get(item["device_id"]),
                     quality=quality, entry=entry, audio=audio,
+                    native_video=item["device_id"] in entry.options.get(NATIVE_VIDEO, ()),
                 ),
                 label=model,
                 attempts=2 if model in {C400_MODEL, "mxiang.camera.mod13"} else 1,
