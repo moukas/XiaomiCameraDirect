@@ -1,4 +1,4 @@
-"""Read-only C201 diagnostics from the Xiaomi account."""
+"""Read-only camera diagnostics from the Xiaomi account."""
 
 from datetime import timedelta
 import logging
@@ -13,23 +13,23 @@ from .xiaomi_direct.account import AccountError
 _LOGGER = logging.getLogger(__name__)
 
 
-class C201SettingsCoordinator(DataUpdateCoordinator):
-    def __init__(self, hass, entry, account, device_id):
+class CameraSettingsCoordinator(DataUpdateCoordinator):
+    def __init__(self, hass, entry, account, camera):
         super().__init__(
-            hass, _LOGGER, name="Xiaomi C201 cloud settings", config_entry=entry,
+            hass, _LOGGER, name=f"Xiaomi {camera['model']} cloud settings", config_entry=entry,
             update_interval=timedelta(minutes=5), always_update=False,
         )
         self._account = account
-        self._device_id = device_id
+        self._device_id = camera["device_id"]
 
     async def _async_update_data(self):
         try:
-            return await self._account.read_c201_settings(self._device_id)
+            return await self._account.read_camera_settings(self._device_id)
         except AccountError as error:
-            raise UpdateFailed("Could not read C201 settings from Xiaomi") from error
+            raise UpdateFailed("Could not read camera settings from Xiaomi") from error
 
 
-class C201SettingEntity(CoordinatorEntity):
+class CameraSettingEntity(CoordinatorEntity):
     """Poll only while at least one diagnostic entity is enabled."""
 
     _attr_has_entity_name = True
@@ -40,7 +40,8 @@ class C201SettingEntity(CoordinatorEntity):
         super().__init__(coordinator)
         device_id = camera["device_id"]
         self._key = key
-        self._attr_unique_id = f"xiaomi_direct_c201_{device_id}_{key}"
+        model = camera["model"].rsplit(".", 1)[-1]
+        self._attr_unique_id = f"xiaomi_direct_{model}_{device_id}_{key}"
         self._attr_device_info = camera_device_info(camera["name"], device_id, camera["model"])
 
     async def async_added_to_hass(self):

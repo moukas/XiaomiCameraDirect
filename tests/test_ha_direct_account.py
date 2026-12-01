@@ -221,7 +221,7 @@ class AccountTest(unittest.IsolatedAsyncioTestCase):
 
         client = account.XiaomiAccount(Client(), region="de", user_id="test", pass_token="mock")
         client._session = security, {}
-        self.assertEqual(await client.read_c201_settings("c201"), {
+        self.assertEqual(await client.read_camera_settings("c201"), {
             "camera_enabled": False, "night_shot": 2, "indicator_light": False,
             "sd_card_status": 0, "sd_card_total": 128,
             "motion_detection": True, "human_detection": False,

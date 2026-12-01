@@ -22,8 +22,8 @@ claim the requested model was used.
 
 ## Test runner contract
 
-- Delegate long existing test suites to the test runner. For one short command,
-  the lead may run it directly when delegation would add more overhead.
+- Delegate regression runs and physical camera test execution to the test
+  runner. Keep setup, code edits, and targeted troubleshooting with the lead.
 - Start model-specific subagents with a fresh context (`fork_turns="none"`
   where supported). Supply only the repository path, exact command, relevant
   project/skill instructions, prerequisites, and expected report format.

@@ -19,6 +19,7 @@ async function setUpCard(media) {
   };
   let Card;
   vm.runInNewContext(source, {
+    performance,
     window: { customCards: [] },
     HTMLElement: class {
       attachShadow() {
@@ -39,7 +40,7 @@ async function setUpCard(media) {
   const card = new Card();
   card.setConfig({ entity: "camera.test_direct", media, muted: true, style: "video { object-fit: contain; }" });
   await card._cameraReady;
-  return { player, icon, slider: controls.get("input") };
+  return { card, player, icon, slider: controls.get("input"), status: controls.get(".status") };
 }
 
 test("audio card keeps the native mute control before MSE detects an audio track", async () => {
@@ -54,4 +55,42 @@ test("video-only card retains native volume visibility", async () => {
   const { player, slider } = await setUpCard("video");
   assert.doesNotMatch(player.config.style, /\.volume/);
   assert.equal(slider.disabled, true);
+});
+
+test("talkback shows detected sound only after HA accepts audio and keeps that state on a HA update", async () => {
+  const { card, status } = await setUpCard("video,audio");
+  let acceptAudio;
+  const hass = {
+    states: { "camera.test_direct": { state: "streaming", attributes: { talkback_enabled: true } } },
+    callWS: () => new Promise(resolve => { acceptAudio = resolve; }),
+  };
+  card.hass = hass;
+  card._pressed = true;
+  card._sessionId = "test-audio";
+  card._setTalkbackStatus("Čekám na zvuk…");
+  card._encodedFrames.push("AA==", "AA==");
+  card._sendFrames(2);
+  await Promise.resolve();
+  card.hass = hass;
+  assert.equal(status.textContent, "Čekám na zvuk…");
+
+  card._lastVoiceAt = performance.now();
+  acceptAudio();
+  await card._sendQueue;
+  card.hass = hass;
+  assert.equal(status.textContent, "Mluvíš — zvuk přichází do Home Assistantu");
+});
+
+test("HA acknowledgment after release still counts the already detected speech", async () => {
+  const { card } = await setUpCard("video,audio");
+  card._hass = { callWS: async () => {} };
+  card._pressed = true;
+  card._sessionId = "test-audio";
+  card._lastVoiceAt = performance.now();
+  card._encodedFrames.push("AA==", "AA==");
+  card._sendFrames(2);
+  card._pressed = false;
+  await card._sendQueue;
+  assert.equal(card._voiceSent, true);
+  assert.equal(card._sentFrames, 2);
 });

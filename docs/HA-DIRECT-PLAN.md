@@ -4,7 +4,7 @@ Plán z 16. 11. 2026. Popisuje cílové řešení a podmínky vydání. Výsledk
 
 Přímá integrace se v Home Assistantu jmenuje **Xiaomi Camera Direct**. Stávající přímá položka používá původní interní doménu `xiaomi_direct_pilot`, aby se při přejmenování zachovaly entity a dashboard. Přechod z externího režimu `xiaomi_local_gateway` zůstává samostatným úkolem D2.
 
-Aktuální fyzický stav k 20. 11. 2026: uživatel potvrzuje přímý živý obraz na C201, C400, C701 a Mi 360; AW300 zůstává k pozdějšímu ověření. Fyzický pohyb PTZ je uživatelem ověřený na C201, C400 a C701. Starší síťové sondy a 503 v [záznamu přejímek](HA-DIRECT-PILOT.md) zachycují dřívější okamžiky a tento aktuální stav nepřebíjejí.
+Aktivní plán zahrnuje C201, C400, C701 a Outdoor AW300. Uživatel 24. 11. 2026 potvrdil, že Mi 360° 1080p (`chuangmi.camera.026c02`) nefunguje. Kamera je vyřazená z dalších prací, fyzických přejímek a podmínek vydání. Dosavadní výsledky jsou v [záznamu přejímek](HA-DIRECT-PILOT.md).
 
 HA integrace má QR autorizaci, výběr kamer, obnovu přihlášení, přímý stream, snímek, krátký záznam, směrové PTZ a společný kontrakt backendů. Simulované HA regrese pokrývají životní cyklus médií, přepnutí gateway/direct a ztrátu/obnovení trasy při změně IP se zachováním `entity_id` a obnovením streamu (pět testů, `OK`; log je v přehledu přejímek). Fyzicky jsou doložené JPEG a MP4 z C201 a oba rozlišené profily C400. C201 audio se podařilo dekódovat na testovací stanici, ale přehrání ve WebRTC/MSE kartě potvrzené není. C701 má nyní experimentální, opt-in příjem zvuku do HA a hovor z HA přes podržení tlačítka; nové regresní a fyzické ověření těchto cest zůstává otevřené. Fyzická obnova po výpadku a dlouhodobá stabilita zůstávají otevřené. D3 dál zahrnuje modelovou matici a stabilitu AW300; D4 je živé Frigate ověření a D5 další funkce a vydání.
 
@@ -70,16 +70,29 @@ flowchart LR
 
 [Matice funkcí a pravidla pro nové kamery](HA-CAMERA-CAPABILITIES.md) platí pro všechny modely. Chybějící ověření se eviduje jako práce k dokončení.
 
-Pro aktuální živé zkoušky používáme C701 (`chuangmi.camera.079ae2`). Pokrytí ostatních modelů zůstává v regresích a jejich fyzická přejímka má vlastní stav. Vstup do testovacího HA a zacílení preflightu jsou v [provozních poznámkách](HA-TEST-ENV.md).
+Pro aktuální živé zkoušky v testovacím HA používáme C302 (`xiaomi.camera.c302n`). Pokrytí ostatních modelů zůstává v regresích a jejich fyzická přejímka má vlastní stav. Vstup do testovacího HA a zacílení preflightu jsou v [provozních poznámkách](HA-TEST-ENV.md).
 
 | Etapa | Změna a výstup | Podmínka dokončení |
 | --- | --- | --- |
 | D0 – reference | Zaznamenat funkce a přesné verze z posledních testů gateway. Vyčlenit kontrakty, anonymizované deterministické testovací případy, soupis licencí a zvolit testovací HA OS přímo na kamerové LAN. | Go baseline a verze HA dohledatelné; síťový preflight potvrdí potřebnou cestu nebo ukáže konkrétní blokátor. |
 | D1 – proveditelnost | C201 bez gateway: autorizovaný inventář, místní spojení, dekódovaný snímek v HA, ukončení a nové otevření. Posoudit autentizaci pro nový účet a balení na amd64/aarch64. | Jeden opakovatelný přímý tok v běžném HA OS bez gateway a bez ručně instalované binárky. Zdokumentované použití služeb Xiaomi. Výsledky jen z mocku nebo WSLc tuto etapu neuzavírají. |
 | D2 – HA beta | Společné rozhraní a dva backendy, config flow, reauth, výběr, migrace a návrat, uvolňování zdrojů. Živá karta, snímek, krátký záznam a bezpečný krokový PTZ podle ověřených schopností. | Mock E2E s oběma backendy a fyzická C201 s videem, snímkem, záznamem, ovládáním a obnovou. HA-only beta se označí rozsahem C201. |
-| D3 – matice kamer | Přidat Mi 360, C400 a AW300. Ověřit souběh, profily, H.264/H.265, modelové ovládání a browserové klienty. | Každá ověřená kombinace má vlastní řádek v matici a reprodukovatelný výsledek. Nestabilní model zůstává experimentální. |
+| D3 – matice kamer | U C201, C400, C701 a AW300 ověřit souběh, profily, H.264/H.265, modelové ovládání a přehrávání v prohlížečích. | Každá ověřená kombinace má vlastní řádek v matici a reprodukovatelný výsledek. Nestabilní model zůstává experimentální. |
 | D4 – Frigate | Bezpečný stabilní export, mapování jmen, volitelný restream v HA, detekce, záznam, MQTT a obnova. | Skutečný Frigate s fyzickými kamerami, přehratelný záznam a událost ve správné HA entitě, ověřený počet relací, záznam po výpadku znovu nabíhá. |
 | D5 – funkce a vydání | Rozšiřovat jednotlivé schopnosti, sepsat podporu per model, HACS instalaci, migraci a rollback. Přejmout čisté HA OS i HA Container, sledovat 24 h stabilitu. | Povinná matice je zelená pro deklarovaný rozsah; všechny čtyři kamery lze uvést jako podporované až po jejich vlastní přejímce. Omezení funkcí jsou vidět v HA a v dokumentaci. |
+
+### Stav ověření
+
+- [x] Referenční zkouška D0 potvrdila pět minut dekódovatelného H.265 z fyzické C201 přes samostatnou Go gateway. [Referenční zkouška](NEXT-TASK.md)
+- [x] Přímá cesta D1 poskytuje obraz z C201 na produkčním HA OS. Při zkoušce 24. 11. přijímal Frigate přibližně 5 fps. [Produkční odečet](../.test-env/production-native-video/all-final.log)
+- [x] Izolovaný test D2 ověřil přechod mezi přímým režimem a gateway včetně návratu se zachováním identity entity. [Výstup testu](../.test-env/ha-native-win-py314/d2-backend-contract-e2e.log)
+- [x] Přejímka D3 potvrdila na C701 živý obraz 4K, JPEG a krátký MP4 z testovacího HA. Fyzický krok PTZ potvrdil uživatel. [Přejímka C701](HA-DIRECT-PILOT.md#c701-jako-referenční-kamera--21-11-2026)
+- [x] Izolované testy D3 ověřily hlášení fáze timeoutu CS2, sdílenou obnovu obrazu pro dva odběratele a nový talkback po obnově simulované relace. [Testy CS2](../.test-env/c701-stability/direct-unit-retry.log) · [Testy obnovy](../.test-env/c701-stability/reconnect-e2e.log)
+- [x] Produkční zkouška D3/D4 dne 24. 11. zachytila v go2rtc HEVC z C201, C400, C701 a AW300. Z nového záznamu C400 ve Frigate dekódoval FFmpeg 30 snímků v rozlišení 2560 × 1440. [Kodeky](../.test-env/production-native-video/all-final.log) · [Dekódování záznamu](../.test-env/production-native-video/recording-decode.log)
+- Odloženo 30. 11. 2026: samostatná zkouška stability C701 na produkčním HA (pět studených startů, deset minut obrazu a obnova po řízeném výpadku). Slabý signál zůstává pracovní hypotézou.
+- [ ] V D3 změřit stabilitu zbývajících modelů, 30 minut společného přehrávání a přehrávání původního kodeku v cílových prohlížečích.
+- [ ] V D4 potvrdit doručení živé detekce přes MQTT do správné HA entity, jednu sdílenou kamerovou relaci a automatickou obnovu přehratelného záznamu po řízeném výpadku.
+- [ ] V D5 potvrdit čistou instalaci a upgrade přes HACS na cílových variantách HA a 24hodinový zátěžový běh.
 
 D4 lze prototypovat už s C201 po D1, aby se včas ověřil export. [Handoff F01–F12 a M01–M07](LOCAL-CAMERA-HANDOFF.md) zůstává seznamem funkcí a dalších modelů. Pro přímý režim se každá funkce přejímá zvlášť. Po videu, JPEG, HA záznamu a čtyřech směrech pohybu následují audio a kvalita, noční režim a indikátor, soukromí, stav/kapacita SD, index a přehrání SD klipů, presety/limity/zoom a tracking, obousměrné audio a ostatní modelové funkce. Funkci s doloženým mapováním a implementací lze nabídnout jako experimentální do dokončení přejímky. Funkce známé pouze ze specifikace zůstávají v matici k doplnění. Fyzický AW300 je pevná kamera, PTZ se pro ni nepřejímá.
 
@@ -103,7 +116,6 @@ Povinné negativní případy pro E2E: neplatná autorizace, jiný účet/region
 | Model | Aktuální přímá evidence (20. 11. 2026) | Zbývající přímý test |
 | --- | --- | --- |
 | C201 `xiaomi.camera.c201` | Uživatel potvrzuje živý obraz a fyzický pohyb PTZ. Dříve fyzicky ověřené JPEG/MP4. | Fyzická obnova streamu po výpadku a delší stabilita. |
-| Mi 360 `chuangmi.camera.026c02` | Uživatel potvrzuje živý obraz. [Následný izolovaný gateway/konzolový běh](LOCAL-CAMERA-PROGRESS.md#mi360-one-left-isolated-run-2026-11-15) poslal jeden krok doleva a obrazový posun odpovídal pohybu; to nepotvrzuje PTZ přímé integrace. | Fyzicky ověřit PTZ přímé integrace a další směry; obnova a souběh s C201/C400. |
 | C400 `chuangmi.camera.039a04` | Uživatel potvrzuje živý obraz a fyzický pohyb PTZ. Nízký 864×480 a plný 2560×1440 profil byly dříve fyzicky přehrány. | Fyzická obnova po výpadku a delší stabilita. |
 | C701 `chuangmi.camera.079ae2` | Uživatel potvrzuje živý obraz a fyzický pohyb PTZ. | Opakovatelnost studeného startu, obnova a dlouhodobý běh. |
 | Outdoor AW300 `mxiang.camera.mod13` | Dne 23. 11. 2026 prošel HLS 2304 × 1296, snímek a MP4 v přímém HA. HLS v témže běhu neměl zvukovou stopu. [Přejímka](HA-CAMERA-CAPABILITIES.md#opakovaná-přejímka-23-11-2026). | Zopakovat studené starty, ověřit zvuk, stabilitu a obnovu na konkrétním firmwaru. |
@@ -120,6 +132,6 @@ Povinné negativní případy pro E2E: neplatná autorizace, jiný účet/region
 - Uložit jeden stručný záznam na běh: commit, typ a verze HA, model/firmware/region, režim backendu, typ sítě, případně Frigate verze, kroky, stav, časy, dekódované snímky, počet relací, sanitovaný důvod chyby a odkaz na log. Rozlišit `PASS`, `FAIL`, `BLOCKED` a `SKIP`. Pokud selže preflight, zapsat výsledek a neopakovat celý běh bez změny předpokladu.
 - Podle [rolí projektu](../AGENTS.md) vede implementaci hlavní agent, krátký test vykoná lokálně a dlouhé existující sady spouští levný testovací agent s přesným příkazem a souhrnem. Zátěžové běhy nesdílet s jinou zkouškou na stejných fyzických kamerách. Model Supervisor je samostatná kontrola.
 
-**První implementační krok:** D0 a D1 pro C201. Změřit na stejném Linux/HA OS hostiteli síťový preflight a první dekódovaný snímek přes Go referenci a pak přes přímý prototyp. Teprve po fyzickém průchodu zvolit mediální adaptér, zaznamenat rozhodnutí a navázat config flow a migrací.
+Na C302 prošel přímý obraz, PTZ, snímek, krátký MP4, poslech, diagnostické údaje a hovor z mikrofonu prohlížeče potvrzený uživatelem. Společnou přejímku C201, C400, C701 a AW300 zahájil čtecí preflight. Aktualizovaný inventář účtu je uvádí v podsíti `192.168.2.0/24`, zatímco testovací HA pro ně vybírá zdroj `192.168.3.178`. Přejímka čeká na připojení testovacího hostitele do kamerové podsítě. [Záznam C302](HA-DIRECT-PILOT.md#první-připojení-c302--30-11-2026) · [Ověření tras](../.test-env/ha-native-win-py314/final-other-camera-routes-20261130.log)
 
-Postup pro spuštění preflightu, výchozí verze a ověřený stav jsou v [záznamu realizace D0/D1](HA-DIRECT-PILOT.md).
+Postup pro spuštění preflightu, výchozí verze a dřívější výsledky jsou v [záznamu přejímek](HA-DIRECT-PILOT.md).

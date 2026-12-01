@@ -330,6 +330,7 @@ async def open_transport(camera, source, lan, *, timeout=10, preference="auto"):
     if preference not in ("auto", "tcp", "udp"):
         raise CS2Error("transport preference must be auto, tcp, or udp")
     validate_lan(camera, source, lan)
+    stage = "UDP socket setup"
     try:
         async with asyncio.timeout(timeout):
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -338,8 +339,10 @@ async def open_transport(camera, source, lan, *, timeout=10, preference="auto"):
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
                 sock.bind((str(source), 0))
                 destinations = [(str(camera), _LAN_PORT), (str(lan.broadcast_address), _LAN_PORT)]
+                stage = "LAN search"
                 _, punch, peer = await _exchange(sock, _LAN_SEARCH, destinations, str(camera), {0x41}, timeout)
                 accepted = {"auto": {0x42, 0x43}, "udp": {0x42}, "tcp": {0x43}}[preference]
+                stage = "transport nomination"
                 ready, _, peer = await _exchange(sock, punch, [peer], str(camera), accepted, timeout)
                 selected = "udp" if ready == 0x42 else "tcp"
                 if selected == "udp":
@@ -349,9 +352,10 @@ async def open_transport(camera, source, lan, *, timeout=10, preference="auto"):
                 sock.close()
                 raise
             sock.close()
+            stage = "TCP connect"
             reader, writer = await asyncio.open_connection(host, port, local_addr=(str(source), 0))
             return TCPTransport(reader, writer)
     except TimeoutError:
-        raise CS2Error("CS2 handshake timed out") from None
+        raise CS2Error(f"CS2 handshake timed out during {stage}") from None
     except OSError:
-        raise CS2Error("CS2 handshake socket failed") from None
+        raise CS2Error(f"CS2 handshake socket failed during {stage}") from None

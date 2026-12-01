@@ -5,12 +5,12 @@
     "gpt-6-luna",
     "gpt-5.6-luna"
   ],
-  "reviewerModel": "gpt-6.1-sol",
-  "reviewerEffort": "high",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerEffort": "medium",
   "budgetScope": "request",
   "maxReviewsPerSession": 8,
   "maxContinuationsPerAgent": 4,
-  "reviewerTimeoutSeconds": 300,
+  "reviewerTimeoutSeconds": 330,
   "objective": "Run comprehensive Home Assistant integration tests for Xiaomi Local Gateway and report any failures or remaining gaps.",
   "codexPath": "codex"
 }

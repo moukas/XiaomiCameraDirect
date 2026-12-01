@@ -1,8 +1,10 @@
-"""C201 camera, indicator light and detection configuration diagnostics."""
+"""Camera diagnostics, live motion and object detection."""
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 
-from .settings import C201SettingEntity
+from .motion import CameraMotion
+from .object_detection import OBJECT_ICONS, CameraObjectDetection, CameraObjectSensor
+from .settings import CameraSettingEntity
 
 
 _ICONS = {
@@ -16,14 +18,19 @@ _ICONS = {
 
 async def async_setup_entry(hass, entry, async_add_entities):
     runtime = entry.runtime_data
-    async_add_entities(
-        C201SettingBinarySensor(runtime.settings[camera["device_id"]], camera, key)
+    entities = [
+        CameraSettingBinarySensor(runtime.settings[camera["device_id"]], camera, key)
         for camera in runtime.cameras if camera["device_id"] in runtime.settings
         for key in _ICONS
-    )
+    ]
+    for settings in runtime.lan_settings.values():
+        detector = CameraObjectDetection(hass, entry, settings.camera)
+        entities.append(CameraMotion(entry, settings))
+        entities.extend(CameraObjectSensor(detector, settings.camera, key) for key in OBJECT_ICONS)
+    async_add_entities(entities)
 
 
-class C201SettingBinarySensor(C201SettingEntity, BinarySensorEntity):
+class CameraSettingBinarySensor(CameraSettingEntity, BinarySensorEntity):
     """Report a setting from the camera configuration."""
 
     def __init__(self, coordinator, camera, key):

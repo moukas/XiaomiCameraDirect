@@ -12,6 +12,12 @@ class XiaomiDirectCameraCard extends HTMLElement {
     this._encodedFrames = [];
     this._pendingBatches = 0;
     this._closed = false;
+    this._talkbackEnabled = false;
+    this._talkbackStatus = "";
+    this._talkbackFailed = false;
+    this._lastVoiceAt = -Infinity;
+    this._voiceSent = false;
+    this._sentFrames = 0;
 
     const root = this.attachShadow({ mode: "open" });
     root.innerHTML = `
@@ -23,6 +29,7 @@ class XiaomiDirectCameraCard extends HTMLElement {
         label, .talkback { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
         .talkback[hidden] { display: none; }
         input { width: 88px; accent-color: var(--primary-color); }
+        select { max-width: min(250px, 100%); color: inherit; background: var(--card-background-color); }
         button { border: 1px solid var(--divider-color); border-radius: 8px; padding: 6px 10px;
           background: transparent; color: inherit; font: inherit; touch-action: none; user-select: none; }
         button:disabled { opacity: .5; }
@@ -33,6 +40,7 @@ class XiaomiDirectCameraCard extends HTMLElement {
       <div class="controls">
         <label>Hlasitost poslechu <input type="range" min="0" max="100" value="100" disabled></label>
         <div class="talkback">
+          <label>Mikrofon <select><option value="">Výchozí mikrofon</option></select></label>
           <button type="button" aria-pressed="false" disabled>🎙 Podrž pro mluvení</button>
           <span class="status" aria-live="polite"></span>
         </div>
@@ -41,8 +49,14 @@ class XiaomiDirectCameraCard extends HTMLElement {
     this._videoHost = root.querySelector(".video");
     this._volumeSlider = root.querySelector("input");
     this._talkback = root.querySelector(".talkback");
+    this._microphone = root.querySelector("select");
     this._button = root.querySelector(".talkback button");
     this._status = root.querySelector(".status");
+    this._microphone.addEventListener("focus", () => this._refreshMicrophones());
+    this._microphone.addEventListener("change", () => {
+      try { window.sessionStorage.setItem("xiaomi-direct-microphone", this._microphone.value); } catch (_) {}
+      this._setTalkbackStatus("");
+    });
     this._volumeSlider.addEventListener("input", () => {
       if (this._volumeVideo) this._volumeVideo.volume = this._volumeSlider.valueAsNumber / 100;
     });
@@ -118,8 +132,39 @@ class XiaomiDirectCameraCard extends HTMLElement {
     const state = this._config && hass.states[this._config.entity];
     const enabled = !this._talkback.hidden && state?.state !== "unavailable"
       && state?.attributes?.talkback_enabled === true;
+    if (enabled && !this._talkbackEnabled) this._refreshMicrophones();
+    this._talkbackEnabled = enabled;
     this._button.disabled = !enabled;
-    this._status.textContent = enabled ? "Mikrofon C701 je zapnutý v integraci" : "Zapni mikrofon C701 v nastavení integrace";
+    this._microphone.disabled = !enabled || this._pressed;
+    this._renderTalkbackStatus();
+  }
+
+  async _refreshMicrophones() {
+    try {
+      const inputs = await navigator.mediaDevices?.enumerateDevices?.();
+      if (!inputs) return;
+      let previous = this._microphone.value;
+      try { previous = window.sessionStorage.getItem("xiaomi-direct-microphone") ?? previous; } catch (_) {}
+      const defaultInput = inputs.find(device => device.kind === "audioinput" && device.deviceId === "default");
+      const fallback = new Option(defaultInput?.label || "Výchozí mikrofon", "");
+      const physical = inputs.filter(device => device.kind === "audioinput" && device.deviceId
+        && !["default", "communications"].includes(device.deviceId));
+      const options = physical.map((device, index) => new Option(device.label || `Mikrofon ${index + 1}`, device.deviceId));
+      this._microphone.replaceChildren(fallback, ...options);
+      this._microphone.value = options.some(option => option.value === previous) ? previous : "";
+    } catch (_) { /* Keep the browser's default input if device enumeration is unavailable. */ }
+  }
+
+  _renderTalkbackStatus() {
+    const text = this._talkbackStatus || (this._talkbackEnabled
+      ? "Hovor je povolený v integraci"
+      : "Povol mikrofon a hovor v nastavení integrace");
+    if (this._status.textContent !== text) this._status.textContent = text;
+  }
+
+  _setTalkbackStatus(text) {
+    this._talkbackStatus = text;
+    this._renderTalkbackStatus();
   }
 
   _bindVolumeIcon() {
@@ -161,11 +206,25 @@ class XiaomiDirectCameraCard extends HTMLElement {
   }
 
   _beginTalk() {
-    if (this._pressed || this._button.disabled || !this._hass) return;
+    if (this._pressed || this._startPromise || this._releasePromise || this._button.disabled || !this._hass) return;
     this._pressed = true;
+    this._talkbackFailed = false;
+    this._lastVoiceAt = -Infinity;
+    this._voiceSent = false;
+    this._sentFrames = 0;
+    this._activeMicrophone = "";
+    this._microphone.disabled = true;
+    if (this._volumeVideo && !this._volumeVideo.muted) {
+      this._talkbackMonitor = this._volumeVideo;
+      this._talkbackMonitor.muted = true;
+    }
     this._button.setAttribute("aria-pressed", "true");
-    this._status.textContent = "Připojuji mikrofon…";
-    this._startPromise = this._startTalkback();
+    this._setTalkbackStatus("Připojuji mikrofon…");
+    const started = this._startTalkback();
+    this._startPromise = started;
+    started.finally(() => {
+      if (this._startPromise === started) this._startPromise = undefined;
+    });
   }
 
   async _startTalkback() {
@@ -173,45 +232,68 @@ class XiaomiDirectCameraCard extends HTMLElement {
     try {
       if (!window.isSecureContext) throw new Error("Mikrofon prohlížeče vyžaduje HTTPS nebo localhost");
       if (!navigator.mediaDevices?.getUserMedia || typeof AudioEncoder === "undefined" ||
+          typeof AudioContext === "undefined" ||
           typeof MediaStreamTrackProcessor === "undefined") {
         throw new Error("Tento prohlížeč neumí otevřít Opus talkback");
       }
       const config = {
         codec: "opus", sampleRate: 48000, numberOfChannels: 1,
-        bitrate: 24000, opus: { application: "voip" },
+        bitrate: 24000, opus: { format: "opus", application: "audio", frameDuration: 20000 },
       };
+      // Start Web Audio while the pointer or keyboard gesture is still active.
+      this._audioContext = new AudioContext({ sampleRate: config.sampleRate });
+      await this._audioContext.resume();
       const support = await AudioEncoder.isConfigSupported(config);
-      if (!support.supported) throw new Error("Prohlížeč nemá Opus encoder pro C701");
+      if (!support.supported) throw new Error("Prohlížeč nemá kodér Opus");
+      if (!this._pressed) {
+        await this._closeAudio();
+        return;
+      }
 
       this._stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 },
-          echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+          echoCancellation: true, noiseSuppression: false, autoGainControl: true,
+          ...(this._microphone.value ? { deviceId: { exact: this._microphone.value } } : {}),
         },
       });
-      const track = this._stream.getAudioTracks()[0];
-      const settings = track?.getSettings?.() || {};
-      if (!track || (settings.sampleRate && settings.sampleRate !== 48000) ||
-          (settings.channelCount && settings.channelCount !== 1)) {
-        throw new Error("Mikrofon musí poskytovat mono zvuk 48 kHz");
+      if (!this._pressed) {
+        await this._closeAudio();
+        return;
       }
+      const track = this._stream.getAudioTracks()[0];
+      if (!track) throw new Error("Prohlížeč nenašel žádný mikrofon.");
+      this._activeMicrophone = track.label || "Výchozí mikrofon";
+      this._refreshMicrophones();
+
+      // Feed the Opus encoder with mono/48 kHz regardless of the input device.
+      const source = this._audioContext.createMediaStreamSource(this._stream);
+      this._normalizedAudio = this._audioContext.createMediaStreamDestination();
+      this._normalizedAudio.channelCount = config.numberOfChannels;
+      this._normalizedAudio.channelCountMode = "explicit";
+      source.connect(this._normalizedAudio);
 
       session = await this._hass.callWS({
         type: "xiaomi_direct_pilot/talkback/start",
         entity_id: this._config.entity,
       });
       this._sessionId = session.session_id;
+      if (!this._pressed) return;
       this._encoder = new AudioEncoder({
         output: (chunk) => this._onEncoded(chunk),
         error: (error) => this._fail(error),
       });
       this._encoder.configure(config);
-      const processor = new MediaStreamTrackProcessor({ track });
+      const processor = new MediaStreamTrackProcessor({ track: this._normalizedAudio.stream.getAudioTracks()[0] });
       this._reader = processor.readable.getReader();
+      this._setTalkbackStatus(`Čekám na zvuk: ${this._activeMicrophone}`);
       this._captureTask = this._captureAudio();
-      this._status.textContent = "Mluvíš — pusť tlačítko pro ukončení";
     } catch (error) {
-      this._status.textContent = error?.message || "Mikrofon se nepodařilo spustit";
+      this._talkbackFailed = true;
+      const message = error?.name === "NotAllowedError" ? "Povol mikrofon pro tuto stránku v prohlížeči."
+        : error?.name === "NotFoundError" ? "Prohlížeč nenašel žádný mikrofon."
+        : error?.message || "Mikrofon se nepodařilo spustit";
+      this._setTalkbackStatus(message);
       this._pressed = false;
       this._button.setAttribute("aria-pressed", "false");
       await this._closeAudio();
@@ -225,7 +307,10 @@ class XiaomiDirectCameraCard extends HTMLElement {
     try {
       while (this._pressed && this._reader) {
         const { value, done } = await this._reader.read();
-        if (done) break;
+        if (done) {
+          if (this._pressed) this._fail(new Error("Mikrofon přestal poskytovat zvuk."));
+          break;
+        }
         try {
           if (value.sampleRate !== 48000 || value.numberOfChannels !== 1) {
             throw new Error("Mikrofon musí poskytovat mono zvuk 48 kHz");
@@ -238,6 +323,7 @@ class XiaomiDirectCameraCard extends HTMLElement {
           let offset = 0;
           while (combined.length - offset >= 960 && this._pressed && this._encoder?.state === "configured") {
             const frame = combined.slice(offset, offset + 960);
+            if (frame.some(sample => Math.abs(sample) >= 0.003)) this._lastVoiceAt = performance.now();
             const audio = new AudioData({
               format: "f32-planar", sampleRate: 48000, numberOfFrames: 960,
               numberOfChannels: 1, timestamp, data: frame.buffer,
@@ -274,20 +360,28 @@ class XiaomiDirectCameraCard extends HTMLElement {
       return;
     }
     const frames = this._encodedFrames.splice(0, count);
+    const hasVoice = performance.now() - this._lastVoiceAt < 800;
     this._pendingBatches += 1;
     const sessionId = this._sessionId;
     this._sendQueue = this._sendQueue.then(() => this._hass.callWS({
       type: "xiaomi_direct_pilot/talkback/audio", session_id: sessionId, frames,
-    })).catch((error) => {
-      this._status.textContent = error?.message || "Přenos do reproduktoru C701 selhal";
-      this._pressed = false;
-      this._button.setAttribute("aria-pressed", "false");
-      setTimeout(() => this._release(), 0);
+    })).then(() => {
+      this._sentFrames += frames.length;
+      this._voiceSent ||= hasVoice;
+      if (this._pressed && this._sessionId === sessionId) {
+        const voiceActive = performance.now() - this._lastVoiceAt < 800;
+        this._setTalkbackStatus(voiceActive
+          ? "Mluvíš — zvuk přichází do Home Assistantu"
+          : `Čekám na zvuk: ${this._activeMicrophone}`);
+      }
+    }).catch((error) => {
+      if (!this._talkbackFailed) this._fail(error);
     }).finally(() => { this._pendingBatches -= 1; });
   }
 
   _fail(error) {
-    this._status.textContent = error?.message || "Přenos do reproduktoru C701 selhal";
+    this._talkbackFailed = true;
+    this._setTalkbackStatus(error?.message || "Přenos do reproduktoru selhal");
     this._pressed = false;
     this._button.setAttribute("aria-pressed", "false");
     this._release();
@@ -314,12 +408,16 @@ class XiaomiDirectCameraCard extends HTMLElement {
     if (this._encoder?.state === "configured") {
       try { await this._encoder.flush(); } catch (_) { /* encoder may have been interrupted */ }
     }
-    this._sendFrames(4);
+    if (this._talkbackFailed) this._encodedFrames.length = 0;
+    else this._sendFrames(4);
     await this._sendQueue;
     await this._closeAudio();
     if (sessionId) await this._stopSession(sessionId);
-    this._status.textContent = "Talkback ukončen";
-    this._startPromise = undefined;
+    if (!this._talkbackFailed) {
+      if (!this._sentFrames) this._setTalkbackStatus("Hovor skončil před odesláním zvuku.");
+      else if (!this._voiceSent) this._setTalkbackStatus(`Mikrofon „${this._activeMicrophone}“ nezachytil hlas. Zkus jiný vstup.`);
+      else this._setTalkbackStatus(`Hovor ukončen. HA přijal ${this._sentFrames} zvukových rámců.`);
+    }
   }
 
   async _closeAudio() {
@@ -330,6 +428,13 @@ class XiaomiDirectCameraCard extends HTMLElement {
     this._encoder = undefined;
     for (const track of this._stream?.getTracks?.() || []) track.stop();
     this._stream = undefined;
+    for (const track of this._normalizedAudio?.stream.getTracks() || []) track.stop();
+    this._normalizedAudio = undefined;
+    try { await this._audioContext?.close(); } catch (_) { /* already closed */ }
+    this._audioContext = undefined;
+    if (this._talkbackMonitor) this._talkbackMonitor.muted = false;
+    this._talkbackMonitor = undefined;
+    this._microphone.disabled = !this._talkbackEnabled;
     this._captureTask = undefined;
     this._closed = false;
   }

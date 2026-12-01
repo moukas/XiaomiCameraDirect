@@ -4,6 +4,10 @@ Provozní poznámky k nativní Windows instanci používané pro vývoj Xiaomi C
 
 Přímé kamery otevři v [Xiaomi přímo → Kamery](http://127.0.0.1:56264/xiaomi-direct/kamery). V Codexu použij záložku s portem **56264**. Přehled na portu **56259** je jiná instance HA.
 
+C302 má vlastní testovací záložku [Xiaomi přímo → C302](http://127.0.0.1:56264/xiaomi-direct/c302). Entita `camera.xiaomi_c302_direct` používá CS2/TCP s profilem 3 a v místním HA má zapnutý experimentální poslech a hovor. Karta začíná ztlumená a má čtyři směrové šipky pro krokový pohyb při živém přenosu. Deset diagnostických entit je povoleno na zařízení C302.
+
+Přímo pod obrazem C302 jsou **Kontrolka**, **Noční režim**, **Detekce pohybu (AI)**, **Detekce osob**, **Detekce zvířat** a binární senzor **Pohyb v obraze**. Nově ověřené ovládací prvky přidávej pod obraz příslušné kamery. Po obnově exportu na jiné instanci nejdřív povol tyto entity u zařízení C302.
+
 ## Instance a spuštění
 
 - Kořen prostředí: `.test-env/ha-native-win-py314/`
@@ -28,9 +32,9 @@ Přímé kamery otevři v [Xiaomi přímo → Kamery](http://127.0.0.1:56264/xia
 ### Obnova panelu ze souboru v Gitu
 
 1. Spusť testovací HA výše uvedeným skriptem. Ověř registraci zdrojů karet `/xiaomi-direct/xiaomi-direct-camera.js` a `/webrtc/webrtc-camera.js` v Lovelace. Použij aktuální parametr verze registrovaný integrací.
-2. V HA otevři panel **Xiaomi přímo** s cestou `xiaomi-direct` nebo ho vytvoř jako samostatný panel. V režimu úprav otevři editor surové konfigurace a vlož obsah [exportu Lovelace](examples/lovelace-xiaomi-direct.json). Export zachovává záložku **Kamery** (`kamery`), pořadí pěti karet a PTZ akce otočných kamer. Pokud se ID entit v obnovené instanci liší, uprav cíle karet i PTZ tlačítek podle registru HA.
-3. V nastavení integrace **Xiaomi Camera Direct** zapni experimentální zvuk pro C201, C400, C701 a AW300, pokud obnovuješ zdejší testovací konfiguraci. Obnova Lovelace tyto volby integrace nenastaví. Mi 360 SE+ má v uloženém panelu obrazový profil.
-4. Po otevření záložky zkontroluj pět karet a PTZ tlačítka. Na kartách se zvukovým profilem ověř ikonu reproduktoru vpravo dole a posuvník hlasitosti pod obrazem. Tlačítko hovoru má místo pod obrazem C701. Výsledky fyzických zkoušek jsou v [matici schopností](HA-CAMERA-CAPABILITIES.md).
+2. V HA otevři panel **Xiaomi přímo** s cestou `xiaomi-direct` nebo ho vytvoř jako samostatný panel. V režimu úprav otevři editor surové konfigurace a vlož obsah [exportu Lovelace](examples/lovelace-xiaomi-direct.json). Export obsahuje přehled pěti kamer (`kamery`) a samostatnou záložku **C302** (`c302`) se směrovým ovládáním. Pokud se ID entit v obnovené instanci liší, uprav cíle karet i PTZ tlačítek podle registru HA.
+3. V nastavení integrace **Xiaomi Camera Direct** zapni experimentální zvuk pro C201, C400, C701 a AW300, pokud obnovuješ zdejší testovací konfiguraci. Obnova Lovelace tyto volby integrace nenastaví.
+4. Po otevření záložky ověř karty C201, C400, C701 a AW300 a jejich dostupná ovládání. Na kartách se zvukovým profilem ověř ikonu reproduktoru vpravo dole a posuvník hlasitosti pod obrazem. Tlačítko hovoru má místo pod obrazem C701. Pátá karta v uloženém exportu patří Mi 360 SE+, která je mimo fyzickou přejímku. Výsledky jsou v [matici schopností](HA-CAMERA-CAPABILITIES.md).
 
 Export obsahuje pouze konfiguraci panelu. Uložení přihlašovacích údajů a místních registrů řeší samostatný zálohovací bod v `.test-env/`.
 
@@ -48,7 +52,7 @@ Pokud se po přesunu mezi sítěmi liší adresa v účtu Xiaomi od uložené ad
 
 ## Ovládání zvuku podporovaných kamer
 
-Ve zdejším účtu v regionu `de` mají **C201, C701, C400 a AW300** povolený příjem zvuku v nastavení Xiaomi Camera Direct. Každá karta používá jeden profil `mode: mse`, `media: video,audio`, `muted: true`, `ui: true`, bez seznamu `streams`. Vestavěná ikona reproduktoru WebRTC Camera je vpravo dole hned po načtení přehrávače, i když prohlížeč ještě nerozpoznal zvukovou stopu. Jedním kliknutím zapneš nebo ztlumíš poslech. Pod obrazem je **Hlasitost poslechu**. C701 navíc nabízí **Podrž pro mluvení**. U C201, C400 a AW300 je `push_to_talk: false`. AW300 při zapnutém zvuku používá ověřenou cestu UDP. Přímý audio profil Mi 360 SE+ čeká na ověření.
+Ve zdejším účtu v regionu `de` mají **C201, C701, C400 a AW300** povolený příjem zvuku v nastavení Xiaomi Camera Direct. Každá karta používá jeden profil `mode: mse`, `media: video,audio`, `muted: true`, `ui: true`, bez seznamu `streams`. Vestavěná ikona reproduktoru WebRTC Camera je vpravo dole hned po načtení přehrávače, i když prohlížeč ještě nerozpoznal zvukovou stopu. Jedním kliknutím zapneš nebo ztlumíš poslech. Pod obrazem je **Hlasitost poslechu**. C701 navíc nabízí **Podrž pro mluvení**. U C201, C400 a AW300 je `push_to_talk: false`. AW300 při zapnutém zvuku používá ověřenou cestu UDP.
 
 Dne 23. 11. 2026 testovací panel zobrazil reproduktor na všech čtyřech zvukových kartách. Kliknutím na reproduktor C400 při živém obrazu v rozlišení 2560 px na šířku šlo přepnout ztlumení oběma směry. Slyšitelný poslech při této zkoušce nebyl ověřen.
 

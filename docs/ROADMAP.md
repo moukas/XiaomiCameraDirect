@@ -57,6 +57,6 @@ physical diagnostics. The milestones below record the original scope.
 | --- | --- | --- | --- | --- | --- |
 | `isa.camera.hlc8a` (CW400) | reference project evidence | reference project evidence | unknown | unknown | not tested here |
 | `isa.camera.500dh` (CW500) | reference project evidence | reference project evidence | unknown | unknown | not tested here |
-| `chuangmi.camera.026c02` | candidate | requires verification | unknown | unknown | not tested here |
+| `chuangmi.camera.026c02` | candidate in earlier gateway plan | unknown | unknown | unknown | outside the active direct HA plan |
 
 No green compatibility badge until real end-to-end CI/test captures succeed.

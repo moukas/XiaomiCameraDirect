@@ -10,14 +10,18 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
 from .button import PTZ_MODELS, PTZControl
-from .const import C201_MODEL, DOMAIN, NAME
+from .const import C201_MODEL, C302_MODEL, DOMAIN, NAME
 from .inventory import account_cameras, create_account, excluded_camera_ids, merge_refreshed_camera, resolve_cameras
-from .settings import C201SettingsCoordinator
+from .lan_settings import CameraLanSettings
+from .settings import CameraSettingsCoordinator
 from .xiaomi_direct.account import AccountAuthorizationError, AccountError, create_client_session
 from .xiaomi_direct.talkback_api import async_stop_talkback_for_sources, register_talkback_commands
 
 
-PLATFORMS = [Platform.CAMERA, Platform.BUTTON, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.MEDIA_PLAYER]
+PLATFORMS = [
+    Platform.CAMERA, Platform.BUTTON, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.MEDIA_PLAYER, Platform.SWITCH,
+    Platform.SELECT,
+]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,7 +33,8 @@ class DirectRuntime:
     cameras: list[dict]
     ptz: dict[str, PTZControl]
     media_sources: dict[str, object]
-    settings: dict[str, C201SettingsCoordinator]
+    settings: dict[str, CameraSettingsCoordinator]
+    lan_settings: dict[str, CameraLanSettings]
 
 
 async def async_setup(hass, config):
@@ -116,11 +121,16 @@ async def async_setup_entry(hass, entry):
             if item["model"] in PTZ_MODELS and "source_ip" in item
         }
         settings = {
-            device_id: C201SettingsCoordinator(hass, entry, account, device_id)
+            device_id: CameraSettingsCoordinator(hass, entry, account, item)
             for device_id, item in saved.items()
-            if item["model"] == C201_MODEL
+            if item["model"] in {C201_MODEL, C302_MODEL}
         }
-        entry.runtime_data = DirectRuntime(client, account, list(saved.values()), ptz, {}, settings)
+        lan_settings = {
+            device_id: CameraLanSettings(hass, account, item)
+            for device_id, item in saved.items()
+            if item["model"] == C302_MODEL and entry.data["region"] == "de"
+        }
+        entry.runtime_data = DirectRuntime(client, account, list(saved.values()), ptz, {}, settings, lan_settings)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:
         await client.close()

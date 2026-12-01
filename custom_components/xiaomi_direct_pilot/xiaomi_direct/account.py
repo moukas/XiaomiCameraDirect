@@ -29,7 +29,7 @@ _REGIONS = frozenset(("cn", "de", "i2", "ru", "sg", "us"))
 _REQUEST = "/v2/device/miss_get_vendor"
 _DEVICE_LIST = "/v2/home/device_list_page"
 _MIOT_GET = "/miotspec/prop/get"
-_C201_DIAGNOSTICS = {
+_CAMERA_DIAGNOSTICS = {
     (2, 1): ("camera_enabled", None),
     (2, 3): ("night_shot", 255),
     (4, 1): ("indicator_light", None),
@@ -335,6 +335,23 @@ class XiaomiAccount:
     async def devices(self):
         return await self.request(_DEVICE_LIST, {})
 
+    async def lan_device_token(self, device_id, model):
+        """Return the selected device's LAN token without retaining the inventory."""
+        inventory = (await self.devices()).get("list")
+        tokens = [
+            row.get("token") for row in inventory
+            if isinstance(row, dict) and row.get("did") == device_id and row.get("model") == model
+        ] if isinstance(inventory, list) else []
+        if len(tokens) == 1 and isinstance(tokens[0], str) and len(tokens[0]) == 32:
+            try:
+                token = bytes.fromhex(tokens[0])
+            except ValueError:
+                pass
+            else:
+                if len(token) == 16 and token not in (bytes(16), b"\xff" * 16):
+                    return token
+        raise AccountError("Xiaomi did not provide a usable LAN credential for the camera")
+
     async def _restore(self):
         async with self._client.get(
             _LOGIN, cookies={"userId": self._user_id, "passToken": self._pass_token},
@@ -403,11 +420,11 @@ class XiaomiAccount:
             raise AccountError("Xiaomi account request was rejected")
         return result
 
-    async def read_c201_settings(self, device_id):
-        """Read C201 settings and raw SD diagnostics in one MIoT request."""
+    async def read_camera_settings(self, device_id):
+        """Read the shared C201 and C302n diagnostics in one MIoT request."""
         result = await self.request(_MIOT_GET, {"params": [
             {"did": device_id, "siid": siid, "piid": piid}
-            for siid, piid in _C201_DIAGNOSTICS
+            for siid, piid in _CAMERA_DIAGNOSTICS
         ]})
         rows = result.get("result") if isinstance(result, dict) else result
         if not isinstance(rows, list):
@@ -421,7 +438,7 @@ class XiaomiAccount:
             siid, piid = row.get("siid"), row.get("piid")
             if type(siid) is not int or type(piid) is not int:
                 continue
-            property_info = _C201_DIAGNOSTICS.get((siid, piid))
+            property_info = _CAMERA_DIAGNOSTICS.get((siid, piid))
             if property_info is None:
                 continue
             key, maximum = property_info
@@ -431,3 +448,5 @@ class XiaomiAccount:
             elif maximum is not None and type(value) is int and 0 <= value <= maximum:
                 settings[key] = value
         return settings
+
+    read_c201_settings = read_camera_settings  # Existing C201 diagnostic clients.

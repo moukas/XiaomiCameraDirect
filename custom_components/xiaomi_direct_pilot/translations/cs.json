@@ -53,6 +53,18 @@
     "media_player": {
       "speaker": { "name": "Reproduktor" }
     },
+    "switch": {
+      "indicator_light": { "name": "Kontrolka" },
+      "ai_motion_detection": { "name": "Detekce pohybu (AI)" },
+      "human_detection": { "name": "Detekce osob" },
+      "pet_detection": { "name": "Detekce zvířat" }
+    },
+    "select": {
+      "night_vision_mode": {
+        "name": "Noční režim",
+        "state": { "off": "Vypnuto", "on": "Zapnuto", "auto": "Auto" }
+      }
+    },
     "sensor": {
       "night_vision_mode": { "name": "Režim nočního vidění" },
       "sd_card_status": { "name": "Stav SD karty (kód)" },
@@ -61,6 +73,9 @@
       "sd_card_used": { "name": "Využitá kapacita SD (hodnota kamery)" }
     },
     "binary_sensor": {
+      "motion": { "name": "Pohyb v obraze" },
+      "person_detected": { "name": "Osoba" },
+      "animal_detected": { "name": "Zvíře" },
       "indicator_light": { "name": "Kontrolka zapnutá" },
       "motion_detection": { "name": "Detekce pohybu zapnutá" },
       "human_detection": { "name": "Detekce osob zapnutá" },

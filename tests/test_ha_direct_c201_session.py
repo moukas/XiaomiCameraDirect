@@ -6,7 +6,7 @@ import json
 import socket
 import struct
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 from nacl.bindings import crypto_box_beforenm, crypto_scalarmult_base
@@ -228,3 +228,27 @@ class C201SessionTest(unittest.IsolatedAsyncioTestCase):
             await cs2_tcp.TCPTransport.open(
                 IPv4Address("8.8.8.8"), IPv4Address("8.8.8.9"), IPv4Network("8.8.8.0/24")
             )
+
+    async def test_handshake_timeout_identifies_the_stage(self):
+        camera = IPv4Address("192.168.1.2")
+        source = IPv4Address("192.168.1.3")
+        lan = IPv4Network("192.168.1.0/24")
+        peer = (str(camera), 1245)
+        found_camera = (0x41, b"punch", peer)
+        nominated_tcp = (0x43, b"", peer)
+        cases = (
+            ("LAN search", [TimeoutError()]),
+            ("transport nomination", [found_camera, TimeoutError()]),
+            ("TCP connect", [found_camera, nominated_tcp]),
+        )
+        for stage, replies in cases:
+            with (
+                self.subTest(stage=stage),
+                patch.object(cs2_tcp, "socket", wraps=socket) as sockets,
+                patch.object(cs2_tcp, "_exchange", side_effect=replies),
+                patch.object(cs2_tcp.asyncio, "open_connection", side_effect=TimeoutError),
+            ):
+                local_socket = sockets.socket.return_value = Mock()
+                with self.assertRaisesRegex(cs2_tcp.CS2Error, f"^CS2 handshake timed out during {stage}$"):
+                    await cs2_tcp.open_transport(camera, source, lan)
+                local_socket.close.assert_called_once()

@@ -314,7 +314,7 @@ stream:
                     user_id="mock-user", pass_token="mock-pass",
                     devices=AsyncMock(return_value={"list": camera_inventory}),
                     request=AsyncMock(),
-                    read_c201_settings=AsyncMock(return_value={
+                    read_camera_settings=AsyncMock(return_value={
                         "camera_enabled": False, "night_shot": 2, "indicator_light": False,
                         "sd_card_status": 0, "sd_card_total": 128, "sd_card_used": 32,
                         "motion_detection": True, "human_detection": False,
@@ -374,7 +374,7 @@ stream:
                     self.assertEqual(diagnostic.device_id, device_id)
                     self.assertTrue(diagnostic.disabled)
                     diagnostic_entity_ids[key] = entity_id
-                account.read_c201_settings.assert_not_awaited()
+                account.read_camera_settings.assert_not_awaited()
                 for entity_id in diagnostic_entity_ids.values():
                     registry.async_update_entity(entity_id, disabled_by=None)
                 # Reloading the entry lets HA add the now-enabled entities through
@@ -387,8 +387,8 @@ stream:
                     self.assertTrue(await hass.config_entries.async_reload(entry.entry_id))
                     await hass.async_block_till_done()
                 settings = entry.runtime_data.settings[settings_id]
-                account.read_c201_settings.assert_awaited_once_with(settings_id)
-                self.assertEqual(settings.data, account.read_c201_settings.return_value)
+                account.read_camera_settings.assert_awaited_once_with(settings_id)
+                self.assertEqual(settings.data, account.read_camera_settings.return_value)
                 self.assertEqual(hass.states.get(diagnostic_entity_ids["night_shot"]).state, "Auto")
                 self.assertEqual(hass.states.get(diagnostic_entity_ids["indicator_light"]).state, "off")
                 self.assertEqual(hass.states.get(diagnostic_entity_ids["camera_enabled"]).state, "off")
@@ -443,7 +443,7 @@ stream:
                 with patch.object(xiaomi_direct_pilot, "create_account", return_value=SimpleNamespace(
                     devices=AsyncMock(return_value={}),
                     request=AsyncMock(),
-                    read_c201_settings=AsyncMock(return_value={"night_shot": 2, "indicator_light": False}),
+                    read_camera_settings=AsyncMock(return_value={"night_shot": 2, "indicator_light": False}),
                 )):
                     self.assertEqual((await submit_reauth("wrong-user"))["reason"], "wrong_account")
                     self.assertEqual(entry.data["account_pass_token"], "mock-pass")

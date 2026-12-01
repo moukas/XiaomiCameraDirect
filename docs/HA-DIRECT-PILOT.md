@@ -2,6 +2,46 @@
 
 Provozní nastavení nativního testovacího Home Assistantu, start instance, porty a cesta k panelu jsou zapsané v [runbooku testovacího HA](HA-TEST-ENV.md).
 
+### Lokální MIoT a diagnostika C302 (F04/F05) — 1. 12. 2026
+
+Testovací C302 v regionu `de` odpověděla na cílené vyhledávací dotazy CS2 i MIoT. Autentizovaný dotaz `get_properties` přímo na C302 po místní síti vrátil zapnutou kontrolku (`4.1`). Přístupový údaj pro tento dotaz poskytl inventář autorizovaného Xiaomi účtu. [MIoT LAN v integraci Xiaomi Home](https://github.com/XiaoMi/ha_xiaomi_home/blob/main/custom_components/xiaomi_home/miot/miot_lan.py) · [Lokální odečet](../.test-env/ha-native-win-py314/c302-local-get-20261201.log).
+
+Při zkoušce `set_properties` kamera přijala vypnutí kontrolky a lokální odečet potvrdil `false`. Po obnově původní hodnoty vrátil nový odečet `true`. Zkouška ověřila uložené nastavení, fyzický svit kontrolky zůstává k ověření. [Přepnutí a obnova](../.test-env/ha-native-win-py314/c302-indicator-cycle-20261201.log).
+
+V integraci přibyla u zařízení C302 konfigurační entita **Kontrolka** pro region `de`. Ve výchozím stavu je zakázaná. Po povolení lze stav měnit akcemi `switch.turn_on` a `switch.turn_off`. Po změně přepínač zobrazí stav potvrzený kamerou přes MIoT LAN. Při ztrátě odezvy ověří stav dalším odečtem. V místním testovacím HA je entita povolená jako `switch.xiaomi_c302_direct_indicator_light`.
+
+Při zkoušce v HA přešel přepínač po `switch.turn_off` do stavu `off`. Volání `switch.turn_on` obnovilo původní stav `on`, který potvrdil i nezávislý místní odečet přímo z kamery. [Přejímka přepínače v HA](../.test-env/ha-native-win-py314/c302-ha-indicator-live.log).
+
+U stejného zařízení je volba **Noční režim** se stavy **Vypnuto**, **Zapnuto** a **Auto**. Po povolení lze režim měnit akcí `select.select_option` s hodnotou `off`, `on` nebo `auto`. Entita v testovacím HA je `select.xiaomi_c302_direct_night_vision_mode`. Kamera potvrzuje nastavení lokálním odečtem MIoT vlastnosti `2.3`. [Návod Xiaomi pro C302](https://www.mi.com/global/support/faq/details/KA-616066/) · [Lokální odečet původního režimu](../.test-env/ha-native-win-py314/c302-night-mode-lan-before.log).
+
+Při zkoušce přes HA kamera potvrdila `auto → off → on → auto`. Nezávislý místní odečet potvrdil obnovu `auto`. První pokus o snímek v režimu `off` skončil HTTP 500. Po rozběhnutí HLS šly dekódovat oba snímky. Průměrný rozdíl mezi nejvyšším a nejnižším kanálem RGB byl 23,66 z 255 při `off` a 0 při `on`. [První zkouška](../.test-env/ha-native-win-py314/c302-ha-night-mode-live.log) · [Ověření na běžícím streamu](../.test-env/ha-native-win-py314/c302-ha-night-mode-warm.log).
+
+#### Přepínače AI detekce C302
+
+Přes MIoT LAN prošel samostatný zápis a odečet pro **Detekci pohybu (AI)** `8.7`, **Detekci osob** `8.6` a **Detekci zvířat** `8.3`. Po každém přepnutí zůstaly zbývající dvě hodnoty shodné s výchozím stavem. Po zkoušce kamera potvrdila obnovu všech tří hodnot. Obecná funkce sledování domácnosti má samostatnou vlastnost `5.1`. Živé události detekce jsou úloha F08. [Lokální zkouška](../.test-env/ha-native-win-py314/c302-detection-lan-20261201.log) · [Návod Xiaomi pro C302](https://www.mi.com/global/support/faq/details/KA-616066/).
+
+Přepínače jsou konfigurační entity C302 v regionu `de` a v nové instalaci se povolují v registru entit. V místním testovacím HA jsou povolené pod obrazem na záložce C302. Všechny tři prošly přepnutím přes `switch.turn_on` a `switch.turn_off`. Závěrečný nezávislý odečet potvrdil původní hodnoty `vypnuto / zapnuto / vypnuto` v pořadí pohyb, osoby, zvířata. [Záložka C302](http://127.0.0.1:56264/xiaomi-direct/c302) · [Zkouška akcí HA](../.test-env/ha-native-win-py314/c302-detection-ha-20261201.log).
+
+#### Pohyb v obraze C302 (F08)
+
+C302 přijala autentizovaný místní odběr MIoT a poslala změnu nastavení `8.7` i událost nepřítomnosti osoby `8.17`. Při průchodu, který uživatel viděl v živém obraze, odběr nezachytil událost pohybu `8.4`. Původní stav AI detekce byl po sondě obnovený a potvrzený. [Zkouška odběru MIoT](../.test-env/ha-native-win-py314/c302-live-motion-clock-20261201.log).
+
+Binární senzor **Pohyb v obraze** používá FFmpeg k dekódování sdíleného živého streamu a porovnává změny jasu mezi malými snímky přímo v HA. První verze založená na celkovém skóre změny záběru minula viditelný průchod. Aktuální vyhodnocení počítá změny jednotlivých pixelů, takže může zachytit i menší část obrazu. Od porovnání odečítá rovnoměrný posun jasu. Pohyb může ohlásit i při otočení kamery nebo lokální změně osvětlení. Aktivní senzor drží stream otevřený i při zavřeném náhledu. Po 12 sekundách bez další zaznamenané změny se vrátí do `off`. Při ztrátě obrazu přejde na `unavailable` a pokusí se znovu připojit. Senzor je ve výchozím stavu zakázaný a v testovacím HA je povolený jako `binary_sensor.xiaomi_c302_direct_motion`. [Původní zkouška v HA](../.test-env/ha-native-win-py314/c302-image-motion-live.log).
+
+Při řízené změně skutečného obrazu nočním režimem přešel senzor do `on` po 2,46 s a po ustálení obrazu do `off`. Obě změny zachytil standardní stavový spouštěč HA. Kamera potvrdila návrat původního režimu. Uživatel později potvrdil fungování detekce. [Řízená změna obrazu](../.test-env/ha-native-win-py314/c302-image-response-pixels.log).
+
+#### Osoba a zvíře v obraze C302
+
+**Osoba** a **Zvíře** jsou samostatné binární senzory. Každý zůstane zapnutý čtyři sekundy po posledním rozpoznání své kategorie. Mohou být zapnuté současně a detekují i stojící osobu nebo zvíře. Při ztrátě obrazu jsou nedostupné. Přepínače AI v kameře řídí vlastní detekci kamery. Nové senzory vyhodnocují dva snímky za sekundu z místního sdíleného streamu v HA. Kategorie **Zvíře** zahrnuje třídy COCO jako kočka, pes a pták. Snímky zůstávají na hostiteli HA.
+
+Pro zapnutí přidejte [model YOLOX-Tiny](https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx) do `xiaomi_direct_models/yolox_tiny.onnx` v konfigurační složce HA a povolte příslušné senzory v registru entit C302. Integrace ověří SHA-256 `427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7` a při zapnutí načte ONNX Runtime. Hostitel potřebuje podporovaný balíček `onnxruntime==1.32.0`. Senzory ve výchozím stavu zůstávají zakázané. Po doplnění modelu do běžící instalace znovu načtěte integraci. [Model a vstupní data](https://github.com/Megvii-BaseDetection/YOLOX/blob/main/demo/ONNXRuntime/README.md) · [Balíčky ONNX Runtime](https://pypi.org/project/onnxruntime/1.32.0/).
+
+V testovacím HA jsou pod živým náhledem povolené **Pohyb v obraze**, **Osoba** a **Zvíře**. Všechny tři senzory vracely platný stav z živého streamu. Zkouška s produkčním filtrem FFmpeg a modelem rozlišila osobu, psa, kočku a prázdný snímek. [Záložka C302](http://127.0.0.1:56264/xiaomi-direct/c302) · [Živé stavy](../.test-env/ha-native-win-py314/c302-object-sensors-live-20261201.log) · [Klasifikace testovacích snímků](../.test-env/ha-native-win-py314/c302-object-yolox-20261201.log).
+
+V samostatném odečtu se všech deset diagnostických hodnot v HA shodovalo s čerstvou odpovědí účtu Xiaomi. Karta SD hlásila kód stavu `1` a syrové hodnoty kapacity `0/0/0`. Přítomnost karty a význam kódu zůstávají neověřené. [Odečet diagnostiky](../.test-env/ha-native-win-py314/c302-settings-read-20261201.log).
+
+V simulaci výpadku sdíleli dva odběratelé jedinou novou relaci a oba znovu dostali obraz. Rozpojení zneplatnilo starou relaci hovoru a hovor šlo znovu zahájit. Oba testy prošly. [Regrese obnovy](../.test-env/ha-native-win-py314/c302-reconnect-regression-20261201.log).
+
 ### Přehrávání médií na C302
 
 V možnostech přímé integrace zaškrtněte C302 v polích **Mikrofon a hovor C302** a **Přehrávání médií na C302**. U zařízení kamery se objeví entita **Reproduktor**. V nabídce **Média → Místní média** vyberte MP3 nebo WAV a jako výstup nastavte reproduktor kamery. Přehrávání ukončíte akcí `media_player.media_stop`. Klip může mít až 29 sekund a 12 MiB.
@@ -9,6 +49,28 @@ V možnostech přímé integrace zaškrtněte C302 v polích **Mikrofon a hovor 
 Pro hlášení z automatizace použijte `tts.speak` s nakonfigurovaným poskytovatelem řeči a jeho výstup nasměrujte na přehrávač C302. V testovacím HA je to `media_player.xiaomi_c302_direct_speaker`. Náhled kamery při přehrávání může zůstat zavřený. Pokud je reproduktor obsazený hovorem, ukončete hovor a spusťte přehrávání znovu.
 
 V testovacím HA 1. 12. 2026 prošel výběr WAV a MP3 v prohlížeči médií, přehrání WAV, zastavení a opětovné přehrání MP3 i hlášení přes `tts.speak` s dočasným místním hlasem Windows. HA u všech přehrání zaznamenal přechod do stavu `playing` a návrat do `idle`. Uživatel potvrdil, že z reproduktoru C302 slyšel testovací zvuk. [Log zkoušky](../.test-env/ha-native-win-py314/c302-media-live-20261201.log).
+
+### První připojení C302 — 30. 11. 2026
+
+Lokální HA `2026.10.4` po obnovení inventáře účtu v regionu `de` našel C302 jako `xiaomi.camera.c302n`. Kamera odpověděla na cílenou sondu CS2 a v profilu 3 poslala přes CS2/TCP H.265 a Opus. V HA bylo zapnuté volitelné přijímání zvuku. Z HLS FFmpeg dekódoval 21 snímků 2304 × 1296, samostatnou zkouškou dekódoval 2 s stopy AAC. V Edge se na [záložce C302](http://127.0.0.1:56264/xiaomi-direct/c302) posouval čas přehrávání videa 2304 × 1296 v režimu MSE. Verze firmwaru zůstává neověřená. [Sonda CS2](../.test-env/ha-native-win-py314/c302-reachability-20261130.json) · [HLS](../.test-env/ha-native-win-py314/c302-ha-video-snapshot-20261130.log) · [Zvuk](../.test-env/ha-native-win-py314/c302-ha-audio-20261130.log) · [Prohlížeč](../.test-env/ha-native-win-py314/c302-ha-browser-20261130.log).
+
+Pro vytváření snímků bylo potřeba doplnit knihovnu TurboJPEG do místního testovacího prostředí. Při pokusu o snímek ze studeného startu HA zaznamenal timeout při vyjednávání přenosu CS2. Po rozběhnutí HLS vrátily kamera proxy i akce `camera.snapshot` platný JPEG 2304 × 1296, který FFmpeg dekódoval. [Studený start](../.test-env/ha-native-win-py314/c302-ha-snapshot-fixed-20261130.log) · [Snímky z běžícího streamu](../.test-env/ha-native-win-py314/c302-ha-snapshot-warm-20261130.log).
+
+Čtyři šipky na živé kartě vyvolaly směrový pohyb. Test v Edge ověřil změnu stavu příslušného tlačítka a shodný posun záběru v očekávaném směru po každém povelu. Pro přesnější měření pohybu dolů se svislé směry ověřily s větším rozsahem porovnání snímků. [Vodorovné směry](../.test-env/ha-native-win-py314/c302-ha-ptz-motion-20261130.log) · [Svislé směry](../.test-env/ha-native-win-py314/c302-ha-ptz-vertical-20261130.log).
+
+Opakovaná zkouška v HA dekódovala snímek a krátký MP4 v rozlišení 2304 × 1296. MP4 má délku 22,22 s a stopu AAC. C302 má stejných deset adres diagnostických hodnot jako C201. Z autorizovaného Xiaomi účtu se načetlo všech deset a HA je zobrazil na samostatných diagnostických entitách zařízení C302. Noční režim byl `Auto`, kamera, kontrolka, detekce pohybu a osob byly zapnuté, detekce zvířat vypnutá. SD vrátila stav `1` a nulové hodnoty kapacity. [Média v HA](../.test-env/ha-native-win-py314/c302-ha-record-20261130.log) · [Čtení z Xiaomi účtu](../.test-env/ha-native-win-py314/c302-miot-probe-20261130.log) · [Stavy entit v HA](../.test-env/ha-native-win-py314/c302-ha-diagnostics-20261130.log).
+
+Samostatné volání `camera.snapshot` bez předchozího zahřátí v testovacím skriptu uložilo za 4,14 s JPEG 2304 × 1296. V Edge se přehrávala zvuková stopa a fungovalo ztlumení, odtlumení i posuvník hlasitosti. Přímá sonda při spuštění reproduktoru dostala od kamery zprávu `0x107` a přečetla hlasitost reproduktoru 100. Při zkoušce s uživatelem na doslech poslal HA 37 paketů Opus a uživatel potvrdil, že tři krátké tóny slyšel z reproduktoru C302. Automatický detektor v mikrofonní stopě tón nerozpoznal. [Snímek bez zahřátí](../.test-env/ha-native-win-py314/c302-ha-snapshot-no-warmup-20261130.log) · [Ovládání v Edge](../.test-env/ha-native-win-py314/c302-ha-audio-controls-20261130.log) · [Odpověď kamery](../.test-env/ha-native-win-py314/c302-miss-speaker-reply-20261130.log) · [Zkouška s posluchačem](../.test-env/ha-native-win-py314/c302-speaker-listener-20261130.log).
+
+Po zapnutí volby zachovat původní kodek a dokončení reloadu přímé integrace dekódoval FFmpeg z HA HLS 20 snímků HEVC 2304 × 1296. Stream obsahoval také AAC. Po zkoušce byla pro C302 vrácena původní volba s převodem na H.264. [Původní kodek přes HA](../.test-env/ha-native-win-py314/c302-ha-native-hevc-ready-20261130.log).
+
+Při zkoušce živé řeči karta čekala na zvuk z výchozího virtuálního vstupu Oculus. Po přepnutí na vestavěný mikrofon Realtek karta v testovacím HA ohlásila příjem 103 zvukových rámců a uživatel potvrdil, že hovor funguje. Při hovoru karta dočasně ztlumí poslech kamery a po ukončení jej obnoví. [Izolovaný test výběru a převodu mikrofonu](../.test-env/ha-native-win-py314/c302-microphone-picker-browser-20261130.log).
+
+### Stabilita C701 ve Frigate — 24. 11. 2026
+
+Produkční HA OS spouštěl Core `2026.10.4` s úpravou `cdd7dab`. Ve Frigate `0.18.3` přijímala C701 původní HEVC přes místní go2rtc. Ze šesti odečtů po rozběhu byl vstup čtyřikrát na 0 fps, pak na 2,0 a 4,8 fps. Při pozdější kontrole byl na 1,5 fps a Frigate hlásil `unusable` a 30 znovupřipojení za poslední hodinu. C201, C400 a AW300 byly při této kontrole kolem 5 fps. Log Core u C701 opakovaně hlásil `CS2 handshake timed out`. [Vzorky](../.test-env/production-native-video/verify-all.log) · [Pozdější kontrola](../.test-env/production-native-video/all-final.log) · [Log Core](../.test-env/production-native-video/mi360-diagnostics.log)
+
+Večerní pasivní pozorování má stav **BLOCKED**, protože SSH vypršelo před prvním vzorkem. Ze sítě pracovní stanice vypršel i přímý pokus o připojení k webovému portu Core. Pět studených startů, deset minut souvislého dekódovaného obrazu a měřená obnova po řízeném výpadku zůstávají otevřené. [Stav ověření](HA-DIRECT-PLAN.md#stav-ověření)
 
 ### Rozšíření poslechu na C400 — 22. 11. 2026
 
