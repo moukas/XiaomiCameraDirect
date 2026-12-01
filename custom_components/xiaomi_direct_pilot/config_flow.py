@@ -9,7 +9,7 @@ from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, Tex
 import voluptuous as vol
 
 from .const import (
-    AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_MODEL, C400_AUDIO, C400_LOW_RESOLUTION,
+    AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_MODEL, C302_AUDIO, C302_MODEL, C302_SPEAKER, C400_AUDIO, C400_LOW_RESOLUTION,
     C400_MODEL, C701_AUDIO, C701_MODEL, DOMAIN, NAME, NATIVE_VIDEO,
 )
 from .inventory import QUALITY, account_cameras, excluded_camera_ids, resolve_cameras
@@ -155,6 +155,12 @@ class DirectCameraOptionsFlow(OptionsFlowWithReload):
             if c201s:
                 audio = [key for key in options.get(C201_AUDIO, ()) if key in c201s]
                 fields[vol.Optional(C201_AUDIO, default=audio)] = cv.multi_select(c201s)
+            c302s = {item["device_id"]: item["name"] for item in cameras if item["model"] == C302_MODEL}
+            if c302s:
+                audio = [key for key in options.get(C302_AUDIO, ()) if key in c302s]
+                fields[vol.Optional(C302_AUDIO, default=audio)] = cv.multi_select(c302s)
+                speakers = [key for key in options.get(C302_SPEAKER, ()) if key in c302s]
+                fields[vol.Optional(C302_SPEAKER, default=speakers)] = cv.multi_select(c302s)
             c701s = {item["device_id"]: item["name"] for item in cameras if item["model"] == C701_MODEL}
             if c701s:
                 audio = [key for key in options.get(C701_AUDIO, ()) if key in c701s]

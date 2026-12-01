@@ -70,6 +70,11 @@ async def _next_frame(queue):
     return item
 
 
+async def _discard_frames(queue):
+    while await _next_frame(queue) is not None:
+        pass
+
+
 async def _audio_prelude(queue):
     """Give the audio track a short opportunity to appear before muxing video."""
     pending = []
@@ -208,32 +213,58 @@ class LocalMediaSource:
             runner = self._runner
             self._runner = self.url = None
             await runner.cleanup()
+        async with self._feed_lock:
+            if self._feed is not None:
+                task = self._feed.task
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                self._feed = None
 
     async def _handle(self, request):
         async with self._subscribe() as queue:
             return await _stream_response(request, queue, audio_enabled=self._audio)
 
+    @asynccontextmanager
+    async def open_speaker(self):
+        """Hold the shared camera session for a media player without a viewer."""
+        if self.url is None or not self._talkback:
+            raise TalkbackError("The camera speaker is unavailable")
+        async with self._subscribe() as queue:
+            async with asyncio.timeout(24):
+                if await _next_frame(queue) is None:
+                    raise TalkbackError("The camera did not open a media session")
+            receiver = asyncio.create_task(_discard_frames(queue))
+            token = None
+            try:
+                token = await self.start_talkback()
+                yield token
+            finally:
+                receiver.cancel()
+                await asyncio.gather(receiver, return_exceptions=True)
+                if token is not None:
+                    await self.stop_talkback(token)
+
     async def start_talkback(self):
         """Open the camera speaker only while its enabled live stream is active."""
         if not self._talkback:
-            raise TalkbackError("Talkback is supported only for an enabled C701 audio stream")
+            raise TalkbackError("Talkback is disabled for this stream")
         async with self._talkback_lock:
             feed = self._feed
             if feed is None or not feed.subscribers or feed.video is None:
-                raise TalkbackError("Open the C701 live video before starting talkback")
+                raise TalkbackError("Open the live video before starting talkback")
             if feed.talkback_token is not None:
-                raise TalkbackError("C701 talkback is already in use")
+                raise TalkbackError("Talkback is already in use")
             video = feed.video
             try:
                 await video.start_speaker()
             except (CS2Error, TimeoutError, OSError) as error:
-                raise TalkbackError("Could not start the C701 speaker") from error
+                raise TalkbackError("Could not start the speaker") from error
             if self._feed is not feed or feed.video is not video or not feed.subscribers:
                 try:
                     await video.stop_speaker()
                 except (CS2Error, TimeoutError, OSError):
                     pass
-                raise TalkbackError("The C701 live stream stopped while starting talkback")
+                raise TalkbackError("The live stream stopped while starting talkback")
             token = secrets.token_urlsafe(24)
             now = monotonic()
             feed.talkback_token = token
@@ -247,13 +278,13 @@ class LocalMediaSource:
         async with self._talkback_lock:
             feed = self._feed
             if feed is None or feed.talkback_token != token or feed.video is None:
-                raise TalkbackError("C701 talkback is no longer active")
+                raise TalkbackError("Talkback is no longer active")
             if monotonic() - (feed.talkback_last_packet or 0) > _TALKBACK_DEADMAN_SECONDS:
-                raise TalkbackError("C701 talkback timed out; press and hold again")
+                raise TalkbackError("Talkback timed out; press and hold again")
             try:
                 await feed.video.write_speaker_audio(payload)
             except (CS2Error, TimeoutError, OSError) as error:
-                raise TalkbackError("Could not send audio to the C701 speaker") from error
+                raise TalkbackError("Could not send audio to the speaker") from error
             feed.talkback_last_packet = monotonic()
 
     async def stop_talkback(self, token):
@@ -274,7 +305,7 @@ class LocalMediaSource:
                 try:
                     await video.stop_speaker()
                 except (CS2Error, TimeoutError, OSError):
-                    _LOGGER.debug("C701 speaker stop was not confirmed")
+                    _LOGGER.debug("Camera speaker stop was not confirmed")
             if invalidate is not None:
                 invalidate(token)
         if watchdog is not None and watchdog is not asyncio.current_task():
@@ -313,9 +344,9 @@ class LocalMediaSource:
             async with self._feed_lock:
                 feed.subscribers.discard(queue)
                 if not feed.subscribers and feed is self._feed:
-                    self._feed = None
                     feed.task.cancel()
                     await asyncio.gather(feed.task, return_exceptions=True)
+                    self._feed = None
 
     async def _produce(self, feed):
         last_timestamp = None

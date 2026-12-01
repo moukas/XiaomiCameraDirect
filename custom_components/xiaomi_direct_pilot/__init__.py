@@ -17,7 +17,7 @@ from .xiaomi_direct.account import AccountAuthorizationError, AccountError, crea
 from .xiaomi_direct.talkback_api import async_stop_talkback_for_sources, register_talkback_commands
 
 
-PLATFORMS = [Platform.CAMERA, Platform.BUTTON, Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.CAMERA, Platform.BUTTON, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.MEDIA_PLAYER]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
 

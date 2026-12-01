@@ -50,6 +50,9 @@
     }
   },
   "entity": {
+    "media_player": {
+      "speaker": { "name": "Speaker" }
+    },
     "sensor": {
       "night_vision_mode": { "name": "Night vision mode" },
       "sd_card_status": { "name": "SD card status (raw)" },
@@ -73,6 +76,8 @@
         "data": {
           "camera_ids": "Cameras",
           "c201_audio": "C201 microphone (experimental)",
+          "c302_audio": "C302 microphone and talkback (experimental)",
+          "c302_speaker": "C302 media playback (requires microphone and talkback)",
           "c701_audio": "C701 microphone and talkback (experimental)",
           "c400_audio": "C400 microphone (experimental)",
           "aw300_audio": "AW300 microphone (experimental)",

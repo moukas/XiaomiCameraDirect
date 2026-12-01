@@ -4,11 +4,19 @@ import unittest
 
 from custom_components.xiaomi_direct_pilot.camera import camera_stream_settings
 from custom_components.xiaomi_direct_pilot.const import (
-    AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_MODEL, C400_AUDIO, C400_LOW_RESOLUTION, C400_MODEL, C701_AUDIO, C701_MODEL,
+    AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_MODEL, C302_AUDIO, C302_MODEL,
+    C400_AUDIO, C400_LOW_RESOLUTION, C400_MODEL, C701_AUDIO, C701_MODEL,
 )
 
 
 class CameraStreamSettingsTest(unittest.TestCase):
+    def test_c302_uses_profile_three_and_microphone_is_opt_in_for_europe(self):
+        options = {C302_AUDIO: ["c302"]}
+        self.assertEqual(camera_stream_settings(C302_MODEL, "c302", "de", {}), (3, False))
+        self.assertEqual(camera_stream_settings(C302_MODEL, "c302", "de", options), (3, True))
+        self.assertEqual(camera_stream_settings(C302_MODEL, "c302-other", "de", options), (3, False))
+        self.assertEqual(camera_stream_settings(C302_MODEL, "c302", "us", options), (3, False))
+
     def test_aw300_audio_is_opt_in_and_keeps_auto_quality(self):
         self.assertEqual(camera_stream_settings(AW300_MODEL, "aw300", "de", {}), (0, False))
         self.assertEqual(camera_stream_settings(AW300_MODEL, "aw300", "de", {AW300_AUDIO: ["aw300"]}), (0, True))

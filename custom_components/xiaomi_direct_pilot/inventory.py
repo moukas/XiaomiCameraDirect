@@ -11,13 +11,14 @@ import sys
 from homeassistant.components.network import async_get_adapters
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import C400_MODEL, C701_MODEL, DOMAIN
+from .const import C302_MODEL, C400_MODEL, C701_MODEL, DOMAIN
 from .xiaomi_direct.account import XiaomiAccount, create_client_session
 from .xiaomi_direct.cs2_tcp import CS2Error, validate_lan
 
 
 QUALITY = {
     "xiaomi.camera.c201": 0,
+    C302_MODEL: 3,
     C400_MODEL: 3,
     "chuangmi.camera.026c02": 2,
     "mxiang.camera.mod13": 0,

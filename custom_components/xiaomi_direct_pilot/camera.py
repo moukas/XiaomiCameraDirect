@@ -9,8 +9,8 @@ from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
 from .const import (
-    AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_AUDIO_PROFILE, C201_MODEL, C400_AUDIO, C400_LOW_RESOLUTION, C400_MODEL,
-    C701_AUDIO, C701_MODEL, DOMAIN, NATIVE_VIDEO,
+    AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_AUDIO_PROFILE, C201_MODEL, C302_AUDIO, C302_MODEL,
+    C400_AUDIO, C400_LOW_RESOLUTION, C400_MODEL, C701_AUDIO, C701_MODEL, DOMAIN, NATIVE_VIDEO, TALKBACK_MODELS,
 )
 from .inventory import QUALITY, camera_device_info, create_account
 from .xiaomi_direct.account import AccountAuthorizationError, create_client_session
@@ -37,6 +37,7 @@ def camera_stream_settings(model, device_id, region, options):
     quality = QUALITY.get(model)
     audio = region == "de" and (
         (model == C201_MODEL and device_id in options.get(C201_AUDIO, ()))
+        or (model == C302_MODEL and device_id in options.get(C302_AUDIO, ()))
         or (model == C400_MODEL and device_id in options.get(C400_AUDIO, ()))
         or (model == AW300_MODEL and device_id in options.get(AW300_AUDIO, ()))
         or (model == C701_MODEL and device_id in options.get(C701_AUDIO, ()))
@@ -54,7 +55,7 @@ def camera_stream_settings(model, device_id, region, options):
 def _video_opener(hass, config, account=None, control=None, *, quality, entry=None, audio=False, native_video=False):
     model = config.get("model")
     preference = "udp" if model == "chuangmi.camera.026c02" or (model == AW300_MODEL and audio) else "auto"
-    if audio and model in {C201_MODEL, C701_MODEL}:
+    if model == C302_MODEL or (audio and model in {C201_MODEL, C701_MODEL}):
         preference = "tcp"
 
     @asynccontextmanager
@@ -113,7 +114,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 label=model,
                 attempts=2 if model in {C400_MODEL, "mxiang.camera.mod13"} else 1,
                 audio=audio,
-                talkback=(model == C701_MODEL and audio),
+                talkback=(model in TALKBACK_MODELS and audio),
             )
         entity = DirectCamera(item["name"], item["device_id"], model, media, quality, audio)
         entities.append(entity)
@@ -149,7 +150,7 @@ class DirectCamera(Camera):
         self._attr_extra_state_attributes = {}
         self._attr_extra_state_attributes["audio_enabled"] = bool(audio_enabled and media is not None)
         self._attr_extra_state_attributes["talkback_enabled"] = bool(
-            audio_enabled and model == C701_MODEL and media is not None
+            audio_enabled and model in TALKBACK_MODELS and media is not None
         )
         if quality is not None:
             self._attr_extra_state_attributes["requested_video_profile"] = quality

@@ -2,6 +2,14 @@
 
 Provozní nastavení nativního testovacího Home Assistantu, start instance, porty a cesta k panelu jsou zapsané v [runbooku testovacího HA](HA-TEST-ENV.md).
 
+### Přehrávání médií na C302
+
+V možnostech přímé integrace zaškrtněte C302 v polích **Mikrofon a hovor C302** a **Přehrávání médií na C302**. U zařízení kamery se objeví entita **Reproduktor**. V nabídce **Média → Místní média** vyberte MP3 nebo WAV a jako výstup nastavte reproduktor kamery. Přehrávání ukončíte akcí `media_player.media_stop`. Klip může mít až 29 sekund a 12 MiB.
+
+Pro hlášení z automatizace použijte `tts.speak` s nakonfigurovaným poskytovatelem řeči a jeho výstup nasměrujte na přehrávač C302. V testovacím HA je to `media_player.xiaomi_c302_direct_speaker`. Náhled kamery při přehrávání může zůstat zavřený. Pokud je reproduktor obsazený hovorem, ukončete hovor a spusťte přehrávání znovu.
+
+V testovacím HA 1. 12. 2026 prošel výběr WAV a MP3 v prohlížeči médií, přehrání WAV, zastavení a opětovné přehrání MP3 i hlášení přes `tts.speak` s dočasným místním hlasem Windows. HA u všech přehrání zaznamenal přechod do stavu `playing` a návrat do `idle`. Uživatel potvrdil, že z reproduktoru C302 slyšel testovací zvuk. [Log zkoušky](../.test-env/ha-native-win-py314/c302-media-live-20261201.log).
+
 ### Rozšíření poslechu na C400 — 22. 11. 2026
 
 Sonda C400 s audio flagem a běžným výběrem transportu zachytila 8 videopaketů a 26 paketů Opus. Po nasazení volby mikrofonu v testovacím HA a sjednocení karty dekódoval přímý stream 21 snímků v rozlišení 2560 × 1440 a obsahoval stopu AAC. Čtyři testy modelových voleb prošly. Poslech na fyzickém reproduktoru, zpětný hovor a nižší profil C400 se zvukem zůstávají bez živé přejímky. [Přímá sonda](../.test-env/ha-native-win-py314/additional-camera-audio-20261122.log) · [HA zkouška](../.test-env/ha-native-win-py314/c400-ha-audio-live-20261122.log) · [Regrese voleb](../.test-env/ha-native-win-py314/c400-audio-options-20261122.log).

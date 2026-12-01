@@ -118,7 +118,7 @@ class C201Video:
 
     async def start_speaker(self):
         if not self._audio:
-            raise CS2Error("C701 talkback requires microphone audio to be enabled")
+            raise CS2Error("Talkback requires microphone audio to be enabled")
         if self._speaker_started:
             return
         await self._transport.send_command(0x1001, _encrypt(_COMMAND.pack(0x106), self._key))
@@ -132,7 +132,7 @@ class C201Video:
 
     async def write_speaker_audio(self, payload: bytes):
         if not self._speaker_started:
-            raise CS2Error("C701 talkback is not active")
+            raise CS2Error("Talkback is not active")
         if not isinstance(payload, bytes) or not 0 < len(payload) <= 4096:
             raise CS2Error("invalid C701 Opus packet")
         encrypted = _encrypt(payload, self._key)

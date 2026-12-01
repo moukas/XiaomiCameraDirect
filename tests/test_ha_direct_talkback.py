@@ -1,6 +1,7 @@
 """Talkback must be opt-in, tied to a live camera feed, and deadman protected."""
 
 import asyncio
+from contextlib import asynccontextmanager
 import unittest
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ from custom_components.xiaomi_direct_pilot.xiaomi_direct.ha_media import (
     TalkbackError,
     _Feed,
 )
+from custom_components.xiaomi_direct_pilot.xiaomi_direct.miss_media import VideoFrame
 from custom_components.xiaomi_direct_pilot.xiaomi_direct.talkback_api import (
     async_stop_talkback_for_sources,
 )
@@ -29,6 +31,12 @@ class FakeSpeaker:
     async def stop_speaker(self):
         self.stopped += 1
 
+    async def read(self):
+        return VideoFrame("h264", 0, 0, 0, b"", random_access=True)
+
+    async def read_media(self, *, timeout):
+        await asyncio.Event().wait()
+
 
 class TalkbackTest(unittest.IsolatedAsyncioTestCase):
     def active_source(self, *, audio=True):
@@ -41,11 +49,11 @@ class TalkbackTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_talkback_is_gated_on_audio_and_live_video(self):
         disabled, _ = self.active_source(audio=False)
-        with self.assertRaisesRegex(TalkbackError, "enabled C701"):
+        with self.assertRaisesRegex(TalkbackError, "disabled for this stream"):
             await disabled.start_talkback()
 
         idle = LocalMediaSource(lambda: None, audio=True, talkback=True)
-        with self.assertRaisesRegex(TalkbackError, "Open the C701 live video"):
+        with self.assertRaisesRegex(TalkbackError, "Open the live video"):
             await idle.start_talkback()
 
     async def test_push_to_talk_forwards_frames_and_stops_once(self):
@@ -82,3 +90,19 @@ class TalkbackTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(feed.video.stopped, 1)
         self.assertEqual(connection.subscriptions, {})
         self.assertEqual(hass.data["xiaomi_direct_pilot"]["talkback_sessions"], {})
+
+    async def test_media_player_opens_and_releases_speaker_without_a_viewer(self):
+        speaker = FakeSpeaker()
+
+        @asynccontextmanager
+        async def open_video():
+            yield speaker
+
+        source = LocalMediaSource(open_video, audio=True, talkback=True)
+        source.url = "test-media-source"
+        async with source.open_speaker() as token:
+            await source.send_talkback(token, b"opus")
+            with self.assertRaisesRegex(TalkbackError, "already in use"):
+                await source.start_talkback()
+        self.assertEqual((speaker.started, speaker.stopped, speaker.frames), (1, 1, [b"opus"]))
+        self.assertIsNone(source._feed)

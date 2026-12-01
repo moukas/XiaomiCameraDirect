@@ -50,6 +50,9 @@
     }
   },
   "entity": {
+    "media_player": {
+      "speaker": { "name": "Reproduktor" }
+    },
     "sensor": {
       "night_vision_mode": { "name": "Režim nočního vidění" },
       "sd_card_status": { "name": "Stav SD karty (kód)" },
@@ -73,6 +76,8 @@
         "data": {
           "camera_ids": "Kamery",
           "c201_audio": "Mikrofon C201 (experimentální)",
+          "c302_audio": "Mikrofon a hovor C302 (experimentální)",
+          "c302_speaker": "Přehrávání médií na C302 (vyžaduje mikrofon a hovor)",
           "c701_audio": "Mikrofon a hovor C701 (experimentální)",
           "c400_audio": "Mikrofon C400 (experimentální)",
           "aw300_audio": "Mikrofon AW300 (experimentální)",

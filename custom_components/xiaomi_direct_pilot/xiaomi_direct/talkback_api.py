@@ -94,7 +94,7 @@ async def websocket_talkback_audio(hass, connection, msg):
     active = _session_store(hass).get(msg["session_id"])
     frames = msg["frames"]
     if active is None or active[1] is not connection:
-        connection.send_error(msg["id"], "talkback_unavailable", "C701 talkback is no longer active")
+        connection.send_error(msg["id"], "talkback_unavailable", "Talkback is no longer active")
         return
     if not 1 <= len(frames) <= 4:
         connection.send_error(msg["id"], "invalid_format", "Send one to four Opus frames per message")
@@ -122,7 +122,7 @@ async def websocket_talkback_stop(hass, connection, msg):
     """Stop the speaker and release the held microphone session."""
     active = _session_store(hass).get(msg["session_id"])
     if active is not None and active[1] is not connection:
-        connection.send_error(msg["id"], "talkback_unavailable", "C701 talkback belongs to another session")
+        connection.send_error(msg["id"], "talkback_unavailable", "Talkback belongs to another session")
         return
     await _stop_session(hass, msg["session_id"])
     connection.send_result(msg["id"])
