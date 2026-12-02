@@ -10,6 +10,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
 from .button import PTZ_MODELS, PTZControl
+from .camera_profiles import LAN_PROFILES
 from .const import C201_MODEL, C302_MODEL, DOMAIN, NAME
 from .inventory import account_cameras, create_account, excluded_camera_ids, merge_refreshed_camera, resolve_cameras
 from .lan_settings import CameraLanSettings
@@ -128,7 +129,7 @@ async def async_setup_entry(hass, entry):
         lan_settings = {
             device_id: CameraLanSettings(hass, account, item)
             for device_id, item in saved.items()
-            if item["model"] == C302_MODEL and entry.data["region"] == "de"
+            if item["model"] in LAN_PROFILES and entry.data["region"] == "de"
         }
         entry.runtime_data = DirectRuntime(client, account, list(saved.values()), ptz, {}, settings, lan_settings)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

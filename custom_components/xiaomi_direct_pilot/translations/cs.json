@@ -54,7 +54,9 @@
       "speaker": { "name": "Reproduktor" }
     },
     "switch": {
+      "privacy_mode": { "name": "Režim soukromí" },
       "indicator_light": { "name": "Kontrolka" },
+      "motion_detection": { "name": "Sledování pohybu kamerou" },
       "ai_motion_detection": { "name": "Detekce pohybu (AI)" },
       "human_detection": { "name": "Detekce osob" },
       "pet_detection": { "name": "Detekce zvířat" }
@@ -63,9 +65,23 @@
       "night_vision_mode": {
         "name": "Noční režim",
         "state": { "off": "Vypnuto", "on": "Zapnuto", "auto": "Auto" }
+      },
+      "sd_recording_mode": {
+        "name": "Režim záznamu na SD",
+        "state": { "motion": "Při pohybu", "continuous": "Nepřetržitě", "off": "Vypnuto" }
       }
     },
     "sensor": {
+      "sd_card_health": {
+        "name": "SD karta",
+        "state": {
+          "ready": "Připravená", "missing": "Kamera kartu nevidí", "not_enough_space": "Nedostatek místa",
+          "card_error": "Chyba karty", "formatting": "Formátuje se", "ejected": "Odpojená",
+          "uninitialized": "Neinicializovaná", "too_small": "Příliš malá karta", "file_error": "Chyba souboru",
+          "incompatible": "Nekompatibilní karta", "unknown_status": "Neznámý stav",
+          "repairing": "Opravuje se", "ejecting": "Odpojuje se"
+        }
+      },
       "night_vision_mode": { "name": "Režim nočního vidění" },
       "sd_card_status": { "name": "Stav SD karty (kód)" },
       "sd_card_total": { "name": "Celková kapacita SD (hodnota kamery)" },
@@ -93,6 +109,7 @@
           "c201_audio": "Mikrofon C201 (experimentální)",
           "c302_audio": "Mikrofon a hovor C302 (experimentální)",
           "c302_speaker": "Přehrávání médií na C302 (vyžaduje mikrofon a hovor)",
+          "c701_speaker": "Přehrávání médií na C701 (experimentální, vyžaduje mikrofon a hovor)",
           "c701_audio": "Mikrofon a hovor C701 (experimentální)",
           "c400_audio": "Mikrofon C400 (experimentální)",
           "aw300_audio": "Mikrofon AW300 (experimentální)",

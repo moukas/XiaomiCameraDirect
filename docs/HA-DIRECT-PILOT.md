@@ -6,7 +6,7 @@ Provozní nastavení nativního testovacího Home Assistantu, start instance, po
 
 Testovací C302 v regionu `de` odpověděla na cílené vyhledávací dotazy CS2 i MIoT. Autentizovaný dotaz `get_properties` přímo na C302 po místní síti vrátil zapnutou kontrolku (`4.1`). Přístupový údaj pro tento dotaz poskytl inventář autorizovaného Xiaomi účtu. [MIoT LAN v integraci Xiaomi Home](https://github.com/XiaoMi/ha_xiaomi_home/blob/main/custom_components/xiaomi_home/miot/miot_lan.py) · [Lokální odečet](../.test-env/ha-native-win-py314/c302-local-get-20261201.log).
 
-Při zkoušce `set_properties` kamera přijala vypnutí kontrolky a lokální odečet potvrdil `false`. Po obnově původní hodnoty vrátil nový odečet `true`. Zkouška ověřila uložené nastavení, fyzický svit kontrolky zůstává k ověření. [Přepnutí a obnova](../.test-env/ha-native-win-py314/c302-indicator-cycle-20261201.log).
+Při zkoušce `set_properties` kamera přijala vypnutí kontrolky a lokální odečet potvrdil `false`. Po obnově původní hodnoty vrátil nový odečet `true`. Uživatel 2. 12. 2026 potvrdil fyzický svit kontrolky. [Přepnutí a obnova](../.test-env/ha-native-win-py314/c302-indicator-cycle-20261201.log).
 
 V integraci přibyla u zařízení C302 konfigurační entita **Kontrolka** pro region `de`. Ve výchozím stavu je zakázaná. Po povolení lze stav měnit akcemi `switch.turn_on` a `switch.turn_off`. Po změně přepínač zobrazí stav potvrzený kamerou přes MIoT LAN. Při ztrátě odezvy ověří stav dalším odečtem. V místním testovacím HA je entita povolená jako `switch.xiaomi_c302_direct_indicator_light`.
 
@@ -38,9 +38,47 @@ Pro zapnutí přidejte [model YOLOX-Tiny](https://github.com/Megvii-BaseDetectio
 
 V testovacím HA jsou pod živým náhledem povolené **Pohyb v obraze**, **Osoba** a **Zvíře**. Všechny tři senzory vracely platný stav z živého streamu. Zkouška s produkčním filtrem FFmpeg a modelem rozlišila osobu, psa, kočku a prázdný snímek. [Záložka C302](http://127.0.0.1:56264/xiaomi-direct/c302) · [Živé stavy](../.test-env/ha-native-win-py314/c302-object-sensors-live-20261201.log) · [Klasifikace testovacích snímků](../.test-env/ha-native-win-py314/c302-object-yolox-20261201.log).
 
-V samostatném odečtu se všech deset diagnostických hodnot v HA shodovalo s čerstvou odpovědí účtu Xiaomi. Karta SD hlásila kód stavu `1` a syrové hodnoty kapacity `0/0/0`. Přítomnost karty a význam kódu zůstávají neověřené. [Odečet diagnostiky](../.test-env/ha-native-win-py314/c302-settings-read-20261201.log).
+Uživatel 2. 12. 2026 potvrdil detekci osoby v živém záběru. Při fyzické zkoušce nebylo k dispozici zvíře.
+
+V samostatném odečtu se všech deset diagnostických hodnot v HA shodovalo s čerstvou odpovědí účtu Xiaomi. Před vložením testovací karty hlásila C302 kód stavu `1` a syrové hodnoty kapacity `0/0/0`. [Odečet diagnostiky](../.test-env/ha-native-win-py314/c302-settings-read-20261201.log).
 
 V simulaci výpadku sdíleli dva odběratelé jedinou novou relaci a oba znovu dostali obraz. Rozpojení zneplatnilo starou relaci hovoru a hovor šlo znovu zahájit. Oba testy prošly. [Regrese obnovy](../.test-env/ha-native-win-py314/c302-reconnect-regression-20261201.log).
+
+### Stav microSD na C302 (F05)
+
+Po vložení 64GB microSD kamera vrátila stav `3` a hodnoty celkem `1280`, volno `1280`, využito `0`. Odpovědi autentizovaného MIoT LAN a Xiaomi účtu se shodovaly. Přesná specifikace `xiaomi.camera.c302n` přiřazuje kódu `3` chybu karty a kódu `1` nenalezenou kartu. U kapacity specifikace jednotku neuvádí. Hodnoty při chybě zůstávají v diagnostice bez jednotky. [Odečet 64GB karty](../.test-env/ha-native-win-py314/c302-sd-probe-final-20261201.log) · [Specifikace Xiaomi MIoT](https://miot-spec.org/miot-spec-v2/instance?type=urn:miot-spec-v2:device:camera:0000A01C:xiaomi-c302n:1:0000D070).
+
+Nový diagnostický senzor **SD karta** pro C302 v regionu `de` čte vlastnosti `3.1–3.4` jedním místním požadavkem a ukazuje stav podle specifikace. Detail obsahuje čas odečtu, jednotlivé kódy odpovědi a syrové kapacity. Historické číselné entity z účtu Xiaomi mají původní hodnoty i identitu. Další krok je seznam klipů z karty ve funkčním stavu. Podle Xiaomi C302 podporuje FAT32 a karty do 256 GB. [Návod Xiaomi pro nerozpoznanou kartu](https://www.mi.com/global/support/faq/details/KA-639731/).
+
+V testovacím HA je `sensor.xiaomi_c302_direct_sd_card` pod živým obrazem C302. Čerstvý hromadný odečet po nasazení znovu potvrdil stav `card_error`, všechny čtyři kódy odpovědi `0` a kapacity `1280/1280/0` bez jednotky. [Panel C302](http://127.0.0.1:56264/xiaomi-direct/c302) · [Ověření přes HA](../.test-env/ha-native-win-py314/c302-sd-ha-live-20261201.log).
+
+Po formátování 64GB karty hlásí C302 stav `0` (**Připravená**) a syrové hodnoty celkem `62565824`, volno `62113459`, využito `452364`. Druhý odečet o dvě minuty později vrátil stejné údaje. V obou odečtech měly všechny čtyři vlastnosti návratový kód `0`. Při výkladu hodnot jako KiB by celková kapacita byla přibližně 64,07 GB. Pro vyznačení jednotky v HA ještě potřebujeme porovnání s kapacitou zobrazenou v Xiaomi Home nebo s doloženým formátem odpovědi firmwaru. [Odečet po formátování](../.test-env/ha-native-win-py314/c302-sd-after-format-20261201.log) · [Druhý odečet](../.test-env/ha-native-win-py314/c302-sd-recording-check-20261201.log).
+
+Výrobce dokumentuje přehrávání z karty C302 v Xiaomi Home. Pro místní index klipů v HA zatím chybí doložený úložný kanál této varianty `xiaomi.camera.c302n`. Zdroje s doloženým indexem popisují jiné modely. [Přehrávání v Xiaomi Home](https://www.mi.com/global/support/faq/details/KA-616066/) · [Podporované modely pro SD index v referenčním klientu](https://github.com/lubos-hnanicek/xiaomi-camera-viewer#known-limitations).
+
+#### Režim záznamu na SD
+
+Volba **Režim záznamu na SD** u C302 v regionu `de` používá místní MIoT vlastnost `2.11`. Přesná specifikace `xiaomi.camera.c302n` přiřazuje hodnotu `0` k nepřetržitému záznamu, `1` k záznamu při pohybu a `2` k vypnutému záznamu. HA zobrazí režim potvrzený kamerou. V testovacím HA je volba povolená jako `select.xiaomi_c302_direct_sd_recording_mode` pod stavem SD karty. Automatizace používají `select.select_option` s hodnotami `motion`, `continuous` a `off`. [Specifikace Xiaomi MIoT](https://miot-spec.org/miot-spec-v2/instance?type=urn:miot-spec-v2:device:camera:0000A01C:xiaomi-c302n:1:0000D070) · [Panel C302](http://127.0.0.1:56264/xiaomi-direct/c302).
+
+Testovací C302 s firmwarem `5.3.2_0016` potvrdila při volání z HA hodnotu `1`, poté `0` a obnovu původní hodnoty `1`. Nezávislé místní odečty potvrdily shodu s HA. Hlášená využitá kapacita zůstala stejná během 80sekundové zkoušky hodnoty `0` i při kontrolní zkoušce hodnoty `2`. Vznik nového klipu z těchto odečtů zatím nepotvrdíme. Po obou zkouškách se kamera vrátila na původní režim při pohybu. [Zkouška přepnutí v HA](../.test-env/ha-native-win-py314/c302-recording-mode-live-20261201.log) · [Kontrolní zkouška hodnoty 2](../.test-env/ha-native-win-py314/c302-recording-mode-alternate-20261201.log).
+
+Dne 2. 12. 2026 uživatel přehrál dnešní klip přímo z SD v Xiaomi Home. Čerstvý odečet z kamery i z HA v režimu **Při pohybu** přitom pořád hlásil připravenou kartu a využití `452364`, stejnou hodnotu jako předchozí den. Samotné využití karty proto nedokládá, zda vznikl nový klip. Ve čtyřminutové zkoušce od 13:16:08 do 13:20:09 SEČ C302 potvrdila hodnotu `0`, osm odečtů mělo stejné využití a kamera se vrátila na hodnotu `1`. [Odečet HA](../.test-env/ha-native-win-py314/c302-sd-ha-host-20261202.log) · [Odečet z kamery](../.test-env/ha-native-win-py314/c302-sd-baseline-host-20261202.log) · [Čtyřminutová zkouška](../.test-env/ha-native-win-py314/c302-sd-continuous-20261202.log).
+
+### Režim soukromí C302 (F09)
+
+Přepínač **Režim soukromí** pro C302 v regionu `de` používá lokální MIoT vlastnost `2.1`. Zapnutí soukromí zapisuje `false` do stavu zapnutí kamery a vypnutí zapisuje `true`. Přepínač ukazuje hodnotu potvrzenou místním odečtem. Při zapnutí HA nejdřív ukončí aktuální mediální relaci a zneplatní její HLS adresy. Během soukromí odmítá nový obraz, zvuk, snímky, záznamy i hovor. Obraz zpřístupní po potvrzeném probuzení. Karta odstraní přehrávač i s obrazem z jeho bufferu a po návratu streamu založí nový přehrávač.
+
+V testovacím HA je přepínač povolený pod obrazem jako `switch.xiaomi_c302_direct_privacy_mode`. V nové instalaci ho povolte v registru entit C302. Povolený přepínač čte nastavení kamery i při změnách mimo HA v minutovém intervalu. Xiaomi pro C302 uvádí zasunutí objektivu dovnitř těla. [Záložka C302](http://127.0.0.1:56264/xiaomi-direct/c302) · [Návod Xiaomi pro C302](https://www.mi.com/global/support/faq/details/KA-616066/).
+
+Při zkoušce bez blokování v HA se po zápisu `2.1=false` zastavil přísun nových segmentů, zatímco tři staré segmenty zůstaly v HLS playlistu dostupné. Po obnovení `2.1=true` se vrátil obraz i zvuk. [Zkouška MIoT a HLS](../.test-env/ha-native-win-py314/c302-privacy-probe-20261201.log).
+
+Po zapnutí přepínače přes HA nezávislý místní odečet potvrdil `2.1=false`. Stará hlavní i mediální HLS playlistová adresa a adresa dříve dostupného segmentu vrátily HTTP 404. Nový stream, proxy snímek i zápis JPEG a MP4 byly blokované. Po vypnutí přepínače kamera potvrdila `2.1=true`, HA vydal novou HLS adresu a FFmpeg dekódoval obraz 2304 × 1296, jednu sekundu zvuku AAC a nový snímek JPEG. Uživatel 2. 12. 2026 potvrdil zasunutí objektivu při zapnutí soukromí z HA. [Přejímka přes HA](../.test-env/ha-native-win-py314/c302-privacy-ha-live-20261201.log).
+
+#### Náběh živého obrazu C302
+
+Převod C302 z HEVC do H.264 požaduje klíčový snímek při prvním snímku po 750 ms od předchozího. Nový odběratel tak čeká kratší dobu na bod, od kterého může dekódovat obraz. Při zapnutí soukromí karta ihned uzavře spojení starého přehrávače a po probuzení připojí nový přehrávač. [Zdroj přehrávače VideoRTC](https://github.com/AlexxIT/WebRTC/blob/master/custom_components/webrtc/www/video-rtc.js) · [Čekání na klíčový snímek v go2rtc](https://github.com/AlexxIT/go2rtc/blob/v1.9.15/pkg/mp4/consumer.go).
+
+Na probuzené C302 dorazil první fragment MSE ve třech pokusech před změnou za 0,79–1,72 s a po zkrácení intervalu za 0,09–0,68 s. Po nasazení obou změn naměřila další série 0,09–0,61 s. První fragment po vypnutí soukromí dorazil za 1,50–1,64 s od požadavku na probuzení proti předchozím 1,58–1,62 s. V každém vzorku byla dostupná zvuková stopa. Živá karta v prohlížeči přehrála obraz 2304 × 1296. [Měření před změnou](../.test-env/ha-native-win-py314/c302-startup-before-20261201.log) · [Měření s kratším intervalem](../.test-env/ha-native-win-py314/c302-startup-after-20261201.log) · [Měření finální karty](../.test-env/ha-native-win-py314/c302-startup-close-player-20261201.log).
 
 ### Přehrávání médií na C302
 

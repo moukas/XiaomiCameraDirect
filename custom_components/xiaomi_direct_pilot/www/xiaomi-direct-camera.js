@@ -13,6 +13,7 @@ class XiaomiDirectCameraCard extends HTMLElement {
     this._pendingBatches = 0;
     this._closed = false;
     this._talkbackEnabled = false;
+    this._privacyActive = false;
     this._talkbackStatus = "";
     this._talkbackFailed = false;
     this._lastVoiceAt = -Infinity;
@@ -27,7 +28,9 @@ class XiaomiDirectCameraCard extends HTMLElement {
           flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px;
           background: var(--card-background-color); color: var(--primary-text-color); }
         label, .talkback { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-        .talkback[hidden] { display: none; }
+        [hidden] { display: none !important; }
+        .privacy { padding: 18px 12px; text-align: center;
+          background: var(--card-background-color); color: var(--primary-text-color); }
         input { width: 88px; accent-color: var(--primary-color); }
         select { max-width: min(250px, 100%); color: inherit; background: var(--card-background-color); }
         button { border: 1px solid var(--divider-color); border-radius: 8px; padding: 6px 10px;
@@ -35,23 +38,80 @@ class XiaomiDirectCameraCard extends HTMLElement {
         button:disabled { opacity: .5; }
         button[aria-pressed="true"] { background: var(--error-color); color: white; }
         .status { color: var(--secondary-text-color); font-size: 12px; }
+        .toolbar { display: flex; align-items: center; justify-content: space-between;
+          flex-wrap: wrap; gap: 4px 12px; padding: 5px 8px;
+          border: 1px solid var(--divider-color); border-radius: 0 0 12px 12px;
+          background: var(--card-background-color); color: var(--primary-text-color); }
+        .toolbar:has(.gear[aria-expanded="true"]) { border-radius: 0; }
+        .indicators, .actions { display: flex; align-items: center; gap: 4px; }
+        .actions { flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
+        .indicator { display: grid; place-items: center; width: 34px; height: 34px;
+          border-radius: 8px; color: var(--secondary-text-color); }
+        .indicator[data-state="on"] { font-weight: bold; color: var(--primary-color);
+          background: color-mix(in srgb, currentColor 14%, transparent);
+          box-shadow: inset 0 0 0 1px currentColor; }
+        .indicator[data-state="unavailable"] { opacity: .4; }
+        .toolbar ha-icon { --mdc-icon-size: 19px; }
+        .toolbar button { min-height: 36px; cursor: pointer; }
+        .toolbar button:disabled { cursor: default; }
+        .gear { display: grid; place-items: center; width: 38px; padding: 0; }
+        .gear:hover, .gear[aria-expanded="true"] { color: var(--primary-color);
+          background: color-mix(in srgb, currentColor 12%, transparent); }
+        .gear:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+        .toolbar .status:empty { display: none; }
+        .settings { background: var(--card-background-color); color: var(--primary-text-color);
+          border: 1px solid var(--divider-color); border-top: 0; border-radius: 0 0 12px 12px; }
+        .settings h2 { margin: 0; padding: 16px 16px 0; font-size: 16px; font-weight: 600; }
+        .settings-entities { --ha-card-border-width: 0; --ha-card-border-radius: 0;
+          --ha-card-box-shadow: none; }
+        .settings-media { display: grid; gap: 12px; margin: 0 16px; padding: 14px 0 16px;
+          border-top: 1px solid var(--divider-color); }
+        .settings-media label { justify-content: space-between; }
+        .settings-error { padding: 12px 16px; color: var(--error-color); }
       </style>
       <div class="video"></div>
+      <div class="privacy" role="status" hidden>Obraz a zvuk jsou pozastavené kvůli soukromí</div>
       <div class="controls">
-        <label>Hlasitost poslechu <input type="range" min="0" max="100" value="100" disabled></label>
+        <label class="listening-volume">Hlasitost poslechu <input type="range" min="0" max="100" value="100" disabled></label>
         <div class="talkback">
-          <label>Mikrofon <select><option value="">Výchozí mikrofon</option></select></label>
+          <label class="microphone">Mikrofon <select><option value="">Výchozí mikrofon</option></select></label>
           <button type="button" aria-pressed="false" disabled>🎙 Podrž pro mluvení</button>
           <span class="status" aria-live="polite"></span>
         </div>
+      </div>
+      <div class="toolbar" hidden>
+        <div class="indicators" role="group" aria-label="Detekce v obraze"></div>
+        <div class="actions">
+          <button type="button" class="gear" title="Nastavení kamery" aria-label="Nastavení kamery"
+            aria-expanded="false" aria-controls="camera-settings">
+            <ha-icon icon="mdi:cog-outline" aria-hidden="true"></ha-icon>
+          </button>
+        </div>
+      </div>
+      <div id="camera-settings" class="settings" role="region" aria-labelledby="camera-settings-heading" hidden>
+        <h2 id="camera-settings-heading">Nastavení kamery</h2>
+        <div class="settings-entities"></div>
+        <div class="settings-media"></div>
       </div>`;
     this._camera = undefined;
     this._videoHost = root.querySelector(".video");
+    this._privacyNotice = root.querySelector(".privacy");
+    this._controls = root.querySelector(".controls");
     this._volumeSlider = root.querySelector("input");
     this._talkback = root.querySelector(".talkback");
     this._microphone = root.querySelector("select");
     this._button = root.querySelector(".talkback button");
     this._status = root.querySelector(".status");
+    this._toolbar = root.querySelector(".toolbar");
+    this._indicators = root.querySelector(".indicators");
+    this._actions = root.querySelector(".actions");
+    this._gear = root.querySelector(".gear");
+    this._settings = root.querySelector(".settings");
+    this._settingsEntities = root.querySelector(".settings-entities");
+    this._settingsMedia = root.querySelector(".settings-media");
+    this._volumeLabel = root.querySelector(".listening-volume");
+    this._microphoneLabel = root.querySelector(".microphone");
+    this._gear.addEventListener("click", () => this._setSettingsOpen(this._settings.hidden));
     this._microphone.addEventListener("focus", () => this._refreshMicrophones());
     this._microphone.addEventListener("change", () => {
       try { window.sessionStorage.setItem("xiaomi-direct-microphone", this._microphone.value); } catch (_) {}
@@ -94,7 +154,10 @@ class XiaomiDirectCameraCard extends HTMLElement {
     const cameraConfig = { ...config };
     delete cameraConfig.type;
     delete cameraConfig.push_to_talk;
+    delete cameraConfig.detection_indicators;
+    delete cameraConfig.settings_entities;
     this._audioRequested = config.media?.split(",").some((track) => track.trim() === "audio");
+    this._configureToolbar();
     if (this._audioRequested) {
       // WebRTC Camera checks for audio at loadeddata. With MSE that can be
       // before the browser decodes any audio, so keep its native toggle visible.
@@ -109,28 +172,136 @@ class XiaomiDirectCameraCard extends HTMLElement {
       if (typeof customElements.get("webrtc-camera") !== "function") {
         throw new Error("WebRTC Camera card se nenačetla správně");
       }
-      if (!this._camera) {
-        const camera = document.createElement("webrtc-camera");
-        camera.setConfig(this._cameraConfig);
-        if (this._hass) camera.hass = this._hass;
-        this._camera = camera;
-        this._videoHost.append(camera);
-        this._bindVolumeIcon();
-      } else {
-        this._camera.setConfig(this._cameraConfig);
-        if (this._hass) this._camera.hass = this._hass;
-        this._bindVolumeIcon();
-      }
+      this._mountCamera(true);
     }).catch((error) => {
       this._status.textContent = error?.message || "WebRTC Camera card se nepodařilo načíst";
     });
   }
 
+  _configureToolbar() {
+    const config = this._config;
+    const indicators = config.detection_indicators ?? [];
+    const entities = config.settings_entities ?? [];
+    const compact = indicators.length > 0 || entities.length > 0;
+    this._toolbar.hidden = !compact;
+    this._controls.hidden = compact || this._privacyActive;
+    if (!compact && !this._compact) return;
+    if (compact !== this._compact) {
+      if (compact) {
+        this._actions.insertBefore(this._talkback, this._gear);
+        this._settingsMedia.append(this._volumeLabel, this._microphoneLabel);
+      } else {
+        this._controls.append(this._volumeLabel, this._talkback);
+        this._talkback.prepend(this._microphoneLabel);
+      }
+      this._compact = compact;
+    }
+    this._volumeLabel.hidden = compact && !this._audioRequested;
+    this._microphoneLabel.hidden = compact && config.push_to_talk === false;
+    this._settingsMedia.hidden = this._volumeLabel.hidden && this._microphoneLabel.hidden;
+    this._talkback.hidden = config.push_to_talk === false || this._privacyActive;
+    this._indicators.replaceChildren();
+    this._indicatorRows = indicators.map(({ entity, name, icon }) => {
+      const element = document.createElement("span");
+      element.className = "indicator";
+      element.setAttribute("role", "img");
+      const glyph = document.createElement("ha-icon");
+      glyph.setAttribute("icon", icon);
+      glyph.setAttribute("aria-hidden", "true");
+      element.append(glyph);
+      this._indicators.append(element);
+      return { entity, name, element };
+    });
+    this._indicators.hidden = !indicators.length;
+    this._gear.hidden = !entities.length && this._settingsMedia.hidden;
+    this._settingsEntities.replaceChildren();
+    this._settingsCard = undefined;
+    this._settingsLoading = undefined;
+    this._setSettingsOpen(false);
+    this._updateIndicators();
+  }
+
+  _setSettingsOpen(open) {
+    this._settings.hidden = !open;
+    this._gear.setAttribute("aria-expanded", String(open));
+    if (!open || !this._config.settings_entities?.length || this._settingsLoading) return;
+    const config = this._config;
+    this._settingsLoading = this._loadSettings(config);
+  }
+
+  async _loadSettings(config) {
+    try {
+      const helpers = await window.loadCardHelpers();
+      if (config !== this._config) return;
+      const card = helpers.createCardElement({
+        type: "entities", show_header_toggle: false, entities: config.settings_entities,
+      });
+      this._settingsCard = card;
+      if (this._hass) card.hass = this._hass;
+      this._settingsEntities.replaceChildren(card);
+    } catch (_) {
+      if (config !== this._config) return;
+      const error = document.createElement("div");
+      error.className = "settings-error";
+      error.textContent = "Nastavení kamery se nepodařilo načíst";
+      this._settingsEntities.replaceChildren(error);
+    }
+  }
+
+  _updateIndicators() {
+    for (const { entity, name, element } of this._indicatorRows ?? []) {
+      const value = this._hass?.states[entity]?.state;
+      const state = value === "on" || value === "off" ? value : "unavailable";
+      if (state === element.dataset.state) continue;
+      const status = state === "on" ? "zjištěno" : state === "off" ? "v klidu" : "nedostupné";
+      const label = `${name} – ${status}`;
+      element.dataset.state = state;
+      element.title = label;
+      element.setAttribute("aria-label", label);
+    }
+  }
+
+  _mountCamera(configChanged = false) {
+    if (this._privacyActive) return;
+    if (!this._camera) {
+      const camera = document.createElement("webrtc-camera");
+      camera.setConfig(this._cameraConfig);
+      if (this._hass) camera.hass = this._hass;
+      this._camera = camera;
+      this._videoHost.append(camera);
+    } else if (configChanged) {
+      this._camera.setConfig(this._cameraConfig);
+      if (this._hass) this._camera.hass = this._hass;
+    }
+    this._bindVolumeIcon();
+  }
+
   set hass(hass) {
     this._hass = hass;
-    if (this._camera) this._camera.hass = hass;
     const state = this._config && hass.states[this._config.entity];
-    const enabled = !this._talkback.hidden && state?.state !== "unavailable"
+    const privacyActive = state?.attributes?.privacy_active === true;
+    if (privacyActive !== this._privacyActive) {
+      this._privacyActive = privacyActive;
+      this._privacyNotice.hidden = !privacyActive;
+      this._controls.hidden = privacyActive || this._compact;
+      if (this._compact) this._talkback.hidden = privacyActive || this._config.push_to_talk === false;
+      if (privacyActive) {
+        this._release();
+        this._unbindVolumeVideo();
+        this._volumeSlider.disabled = true;
+        // VideoRTC keeps detached viewers connected briefly for navigation.
+        // End this viewer immediately so wake can open a fresh go2rtc source.
+        if (this._camera?.video) this._camera.ondisconnect?.();
+        this._camera?.remove();
+        this._camera = undefined;
+      } else {
+        this._cameraReady?.then(() => this._mountCamera());
+      }
+    }
+    if (this._camera) this._camera.hass = hass;
+    if (this._settingsCard) this._settingsCard.hass = hass;
+    this._updateIndicators();
+    const enabled = !privacyActive && !this._talkback.hidden && state?.state !== "unavailable"
       && state?.attributes?.talkback_enabled === true;
     if (enabled && !this._talkbackEnabled) this._refreshMicrophones();
     this._talkbackEnabled = enabled;
@@ -156,7 +327,7 @@ class XiaomiDirectCameraCard extends HTMLElement {
   }
 
   _renderTalkbackStatus() {
-    const text = this._talkbackStatus || (this._talkbackEnabled
+    const text = this._talkbackStatus || (this._compact ? "" : this._talkbackEnabled
       ? "Hovor je povolený v integraci"
       : "Povol mikrofon a hovor v nastavení integrace");
     if (this._status.textContent !== text) this._status.textContent = text;
@@ -194,6 +365,10 @@ class XiaomiDirectCameraCard extends HTMLElement {
   disconnectedCallback() {
     this._release();
     document.removeEventListener("visibilitychange", this._visibility);
+    this._unbindVolumeVideo();
+  }
+
+  _unbindVolumeVideo() {
     this._volumeVideo?.removeEventListener("loadeddata", this._volumeSyncHandler);
     this._volumeVideo?.removeEventListener("volumechange", this._volumeSyncHandler);
     this._volumeVideo = undefined;

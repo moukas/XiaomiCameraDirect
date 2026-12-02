@@ -15,6 +15,21 @@
               "type": "custom:xiaomi-direct-camera",
               "entity": "camera.xiaomi_c701_direct",
               "title": "Xiaomi C701 Direct",
+              "detection_indicators": [
+                {"entity": "binary_sensor.xiaomi_c701_direct_motion", "name": "Pohyb", "icon": "mdi:motion-sensor"},
+                {"entity": "binary_sensor.xiaomi_c701_direct_person_detected", "name": "Osoba", "icon": "mdi:account"},
+                {"entity": "binary_sensor.xiaomi_c701_direct_animal_detected", "name": "Zvíře", "icon": "mdi:paw"}
+              ],
+              "settings_entities": [
+                {"entity": "switch.xiaomi_c701_direct_indicator_light", "name": "Kontrolka"},
+                {"entity": "switch.xiaomi_c701_direct_privacy_mode", "name": "Režim soukromí"},
+                {"entity": "select.xiaomi_c701_direct_night_vision_mode", "name": "Noční režim"},
+                {"entity": "switch.xiaomi_c701_direct_ai_motion_detection", "name": "Detekce pohybu (AI)"},
+                {"entity": "switch.xiaomi_c701_direct_person_detection", "name": "Detekce osob"},
+                {"entity": "switch.xiaomi_c701_direct_pet_detection", "name": "Detekce zvířat"},
+                {"entity": "sensor.xiaomi_c701_direct_sd_card", "name": "SD karta"},
+                {"entity": "select.xiaomi_c701_direct_sd_recording_mode", "name": "Režim záznamu na SD"}
+              ],
               "mode": "mse",
               "media": "video,audio",
               "muted": true,
@@ -107,6 +122,18 @@
               "type": "custom:xiaomi-direct-camera",
               "entity": "camera.outdoor_ulice_direct",
               "title": "Outdoor ulice Direct",
+              "detection_indicators": [
+                {"entity": "binary_sensor.outdoor_ulice_direct_motion", "name": "Pohyb", "icon": "mdi:motion-sensor"},
+                {"entity": "binary_sensor.outdoor_ulice_direct_person_detected", "name": "Osoba", "icon": "mdi:account"},
+                {"entity": "binary_sensor.outdoor_ulice_direct_animal_detected", "name": "Zvíře", "icon": "mdi:paw"}
+              ],
+              "settings_entities": [
+                {"entity": "switch.outdoor_ulice_direct_indicator_light", "name": "Kontrolka"},
+                {"entity": "select.outdoor_ulice_direct_night_vision_mode", "name": "Noční režim"},
+                {"entity": "switch.outdoor_ulice_direct_motion_monitoring", "name": "Sledování pohybu kamerou"},
+                {"entity": "sensor.outdoor_ulice_direct_sd_card", "name": "SD karta"},
+                {"entity": "select.outdoor_ulice_direct_sd_recording_mode", "name": "Režim záznamu na SD"}
+              ],
               "mode": "mse",
               "media": "video,audio",
               "muted": true,
@@ -120,6 +147,21 @@
               "type": "custom:xiaomi-direct-camera",
               "entity": "camera.xiaomi_c201_direct",
               "title": "Xiaomi C201 Direct",
+              "detection_indicators": [
+                {"entity": "binary_sensor.xiaomi_c201_direct_motion", "name": "Pohyb", "icon": "mdi:motion-sensor"},
+                {"entity": "binary_sensor.xiaomi_c201_direct_person_detected", "name": "Osoba", "icon": "mdi:account"},
+                {"entity": "binary_sensor.xiaomi_c201_direct_animal_detected", "name": "Zvíře", "icon": "mdi:paw"}
+              ],
+              "settings_entities": [
+                {"entity": "switch.xiaomi_c201_direct_indicator_light", "name": "Kontrolka"},
+                {"entity": "switch.xiaomi_c201_direct_privacy_mode", "name": "Režim soukromí"},
+                {"entity": "select.xiaomi_c201_direct_night_vision_mode", "name": "Noční režim"},
+                {"entity": "switch.xiaomi_c201_direct_ai_motion_detection", "name": "Detekce pohybu (AI)"},
+                {"entity": "switch.xiaomi_c201_direct_person_detection", "name": "Detekce osob"},
+                {"entity": "switch.xiaomi_c201_direct_pet_detection", "name": "Detekce zvířat"},
+                {"entity": "sensor.xiaomi_c201_direct_sd_card", "name": "SD karta"},
+                {"entity": "select.xiaomi_c201_direct_sd_recording_mode", "name": "Režim záznamu na SD"}
+              ],
               "mode": "mse",
               "media": "video,audio",
               "muted": true,
@@ -167,6 +209,19 @@
               "type": "custom:xiaomi-direct-camera",
               "entity": "camera.xiaomi_smart_camera_c400_direct",
               "title": "Xiaomi Smart Camera C400 Direct",
+              "detection_indicators": [
+                {"entity": "binary_sensor.xiaomi_smart_camera_c400_direct_motion", "name": "Pohyb", "icon": "mdi:motion-sensor"},
+                {"entity": "binary_sensor.xiaomi_smart_camera_c400_direct_person_detected", "name": "Osoba", "icon": "mdi:account"},
+                {"entity": "binary_sensor.xiaomi_smart_camera_c400_direct_animal_detected", "name": "Zvíře", "icon": "mdi:paw"}
+              ],
+              "settings_entities": [
+                {"entity": "switch.xiaomi_smart_camera_c400_direct_indicator_light", "name": "Kontrolka"},
+                {"entity": "switch.xiaomi_smart_camera_c400_direct_privacy_mode", "name": "Režim soukromí"},
+                {"entity": "select.xiaomi_smart_camera_c400_direct_night_vision_mode", "name": "Noční režim"},
+                {"entity": "switch.xiaomi_smart_camera_c400_direct_motion_monitoring", "name": "Sledování pohybu kamerou"},
+                {"entity": "sensor.xiaomi_smart_camera_c400_direct_sd_card", "name": "SD karta"},
+                {"entity": "select.xiaomi_smart_camera_c400_direct_sd_recording_mode", "name": "Režim záznamu na SD"}
+              ],
               "mode": "mse",
               "media": "video,audio",
               "muted": true,
@@ -258,15 +313,32 @@
                   "service": "button.press",
                   "service_data": {"entity_id": "button.xiaomi_c302_direct_ptz_down"}
                 }
-              ]
-            },
-            {
-              "type": "entities",
-              "show_header_toggle": false,
-              "entities": [
+              ],
+              "detection_indicators": [
+                {
+                  "entity": "binary_sensor.xiaomi_c302_direct_motion",
+                  "name": "Pohyb",
+                  "icon": "mdi:motion-sensor"
+                },
+                {
+                  "entity": "binary_sensor.xiaomi_c302_direct_person_detected",
+                  "name": "Osoba",
+                  "icon": "mdi:account"
+                },
+                {
+                  "entity": "binary_sensor.xiaomi_c302_direct_animal_detected",
+                  "name": "Zvíře",
+                  "icon": "mdi:paw"
+                }
+              ],
+              "settings_entities": [
                 {
                   "entity": "switch.xiaomi_c302_direct_indicator_light",
                   "name": "Kontrolka"
+                },
+                {
+                  "entity": "switch.xiaomi_c302_direct_privacy_mode",
+                  "name": "Režim soukromí"
                 },
                 {
                   "entity": "select.xiaomi_c302_direct_night_vision_mode",
@@ -285,16 +357,12 @@
                   "name": "Detekce zvířat"
                 },
                 {
-                  "entity": "binary_sensor.xiaomi_c302_direct_motion",
-                  "name": "Pohyb v obraze"
+                  "entity": "sensor.xiaomi_c302_direct_sd_card",
+                  "name": "SD karta"
                 },
                 {
-                  "entity": "binary_sensor.xiaomi_c302_direct_person_detected",
-                  "name": "Osoba"
-                },
-                {
-                  "entity": "binary_sensor.xiaomi_c302_direct_animal_detected",
-                  "name": "Zvíře"
+                  "entity": "select.xiaomi_c302_direct_sd_recording_mode",
+                  "name": "Režim záznamu na SD"
                 }
               ]
             }

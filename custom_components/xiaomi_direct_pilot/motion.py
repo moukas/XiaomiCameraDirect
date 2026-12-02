@@ -1,4 +1,4 @@
-"""Detect motion in the shared C302 video stream."""
+"""Detect motion in a shared local camera stream."""
 
 import asyncio
 from contextlib import aclosing
@@ -8,7 +8,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass, Bina
 from homeassistant.components.ffmpeg import get_ffmpeg_manager
 from homeassistant.core import callback
 
-from .inventory import camera_device_info
+from .inventory import camera_device_info, camera_feature_id, camera_stream_id
 from .video_frames import async_video_frames
 
 
@@ -45,14 +45,13 @@ class CameraMotion(BinarySensorEntity):
     _attr_is_on = False
     _attr_extra_state_attributes = {"source": "local_video"}
 
-    def __init__(self, entry, settings):
+    def __init__(self, entry, camera):
         self._entry = entry
         self._task = None
         self._clear_handle = None
-        camera = settings.camera
         device_id = camera["device_id"]
-        self._camera_key = f"xiaomi_direct_camera_{device_id}"
-        self._attr_unique_id = f"xiaomi_direct_c302n_{device_id}_motion"
+        self._camera_key = camera_stream_id(camera["model"], device_id)
+        self._attr_unique_id = camera_feature_id(camera, "motion")
         self._attr_device_info = camera_device_info(camera["name"], device_id, camera["model"])
 
     async def async_added_to_hass(self):

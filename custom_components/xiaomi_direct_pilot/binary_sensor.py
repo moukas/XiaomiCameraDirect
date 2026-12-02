@@ -2,6 +2,7 @@
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 
+from .camera_profiles import LAN_PROFILES
 from .motion import CameraMotion
 from .object_detection import OBJECT_ICONS, CameraObjectDetection, CameraObjectSensor
 from .settings import CameraSettingEntity
@@ -23,10 +24,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
         for camera in runtime.cameras if camera["device_id"] in runtime.settings
         for key in _ICONS
     ]
-    for settings in runtime.lan_settings.values():
-        detector = CameraObjectDetection(hass, entry, settings.camera)
-        entities.append(CameraMotion(entry, settings))
-        entities.extend(CameraObjectSensor(detector, settings.camera, key) for key in OBJECT_ICONS)
+    for camera in runtime.cameras:
+        if camera["model"] not in LAN_PROFILES:
+            continue
+        detector = CameraObjectDetection(hass, entry, camera)
+        entities.append(CameraMotion(entry, camera))
+        entities.extend(CameraObjectSensor(detector, camera, key) for key in OBJECT_ICONS)
     async_add_entities(entities)
 
 

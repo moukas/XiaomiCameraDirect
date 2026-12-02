@@ -1,39 +1,42 @@
-"""Control the C302 night vision mode from Home Assistant."""
+"""Control camera modes from Home Assistant."""
+
+from functools import partial
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.exceptions import ServiceValidationError
 
 from .lan_settings import LAN_SETTINGS_SCAN_INTERVAL, CameraLanSettingEntity
-from .xiaomi_direct.miot_lan import async_night_vision
+from .xiaomi_direct.miot_lan import async_mode_property
 
 
 SCAN_INTERVAL = LAN_SETTINGS_SCAN_INTERVAL
-_MODES = {0: "off", 1: "on", 2: "auto"}
-_VALUES = {option: value for value, option in _MODES.items()}
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(
-        [NightVisionMode(settings) for settings in entry.runtime_data.lan_settings.values()],
-        update_before_add=True,
-    )
+    entities = []
+    for settings in entry.runtime_data.lan_settings.values():
+        entities.append(CameraModeSelect(settings, "night_vision_mode", "mdi:weather-night", settings.profile.night))
+        entities.append(CameraModeSelect(settings, "sd_recording_mode", "mdi:sd", settings.profile.recording))
+    async_add_entities(entities, update_before_add=True)
 
 
-class NightVisionMode(CameraLanSettingEntity, SelectEntity):
-    """The three confirmed choices of the C302 infrared night mode."""
+class CameraModeSelect(CameraLanSettingEntity, SelectEntity):
+    """Expose the choices mapped for the camera's MIoT mode property."""
 
-    _attr_translation_key = "night_vision_mode"
-    _attr_icon = "mdi:weather-night"
-    _attr_options = list(_VALUES)
-
-    def __init__(self, settings):
-        super().__init__(settings, "night_vision_mode_select", async_night_vision)
+    def __init__(self, settings, key, icon, mode):
+        operation = partial(async_mode_property, address=mode.address, modes=mode.values)
+        super().__init__(settings, f"{key}_select", partial(settings.async_access, operation))
+        self._modes = mode.values
+        self._values = {option: value for value, option in mode.values.items()}
+        self._attr_translation_key = key
+        self._attr_icon = icon
+        self._attr_options = list(self._values)
 
     @property
     def current_option(self):
-        return _MODES.get(self._value)
+        return self._modes.get(self._value)
 
     async def async_select_option(self, option):
-        if option not in _VALUES:
-            raise ServiceValidationError("Choose off, on, or auto for the night vision mode")
-        await self._set_value(_VALUES[option])
+        if option not in self._values:
+            raise ServiceValidationError("Choose one of the camera's supported modes")
+        await self._set_value(self._values[option])

@@ -39,8 +39,31 @@ class DirectHaStreamTest(unittest.IsolatedAsyncioTestCase):
             async def read(self, *, timeout=15):
                 return frame
 
-        output = H264Video(Source())
+        output = H264Video(Source(), keyframe_interval_ms=750)
         self.assertIs(await output.read(timeout=1), frame)
+
+    async def test_c302_normalizer_adds_join_points_at_a_low_camera_frame_rate(self):
+        payload = await asyncio.to_thread(
+            ffmpeg, "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5", "-frames:v", "10",
+            "-c:v", "libx265", "-tune", "zerolatency",
+            "-x265-params", "pools=none:frame-threads=1:log-level=error:keyint=50:scenecut=0",
+            "-f", "hevc", "pipe:1",
+        )
+        with av.open(io.BytesIO(payload), format="hevc") as input_stream:
+            packets = iter(bytes(packet) for packet in input_stream.demux(video=0) if packet.size)
+            frames = iter(VideoFrame("h265", i, 0, i * 200, packet, i == 0) for i, packet in enumerate(packets))
+
+            class Source:
+                async def read(self, *, timeout=15):
+                    return next(frames)
+
+            output = H264Video(Source(), keyframe_interval_ms=750)
+            samples = [await output.read(timeout=2) for _ in range(10)]
+
+        keyframes = [frame for frame in samples if frame.random_access]
+        self.assertEqual([frame.timestamp for frame in keyframes], [0, 800, 1600])
+        decoder = av.CodecContext.create("h264", "r")
+        self.assertEqual(len(decoder.decode(av.Packet(keyframes[1].payload))), 1)
 
     async def test_active_viewers_share_reconnect_after_camera_transport_lost(self):
         sessions = []

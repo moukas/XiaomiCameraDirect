@@ -106,3 +106,25 @@ class TalkbackTest(unittest.IsolatedAsyncioTestCase):
                 await source.start_talkback()
         self.assertEqual((speaker.started, speaker.stopped, speaker.frames), (1, 1, [b"opus"]))
         self.assertIsNone(source._feed)
+
+    async def test_privacy_ends_talkback_and_blocks_speaker_until_wake(self):
+        speaker = FakeSpeaker()
+
+        @asynccontextmanager
+        async def open_video():
+            yield speaker
+
+        source = LocalMediaSource(open_video, audio=True, talkback=True)
+        source.url = "test-media-source"
+        async with source.open_speaker() as token:
+            await source.async_set_paused(True)
+            with self.assertRaisesRegex(TalkbackError, "no longer active"):
+                await source.send_talkback(token, b"opus")
+        self.assertIsNone(source._feed)
+        self.assertEqual(speaker.stopped, 1)
+        with self.assertRaisesRegex(TalkbackError, "privacy mode is active"):
+            async with source.open_speaker():
+                self.fail("Speaker opened while camera privacy is active")
+        await source.async_set_paused(False)
+        async with source.open_speaker() as new_token:
+            self.assertNotEqual(token, new_token)

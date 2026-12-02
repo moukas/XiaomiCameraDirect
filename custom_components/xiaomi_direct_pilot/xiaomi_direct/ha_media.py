@@ -191,7 +191,9 @@ class LocalMediaSource:
         self._runner = None
         self._feed = None
         self._feed_lock = asyncio.Lock()
+        self._http_streams = set()
         self._talkback_lock = asyncio.Lock()
+        self._paused = False
         self.url = None
 
     async def start(self):
@@ -213,6 +215,17 @@ class LocalMediaSource:
             runner = self._runner
             self._runner = self.url = None
             await runner.cleanup()
+        await self._stop_feed()
+
+    async def async_set_paused(self, paused):
+        """Reject new subscribers and end the current session while paused."""
+        self._paused = paused
+        if paused:
+            for task in tuple(self._http_streams):
+                task.cancel()
+            await self._stop_feed()
+
+    async def _stop_feed(self):
         async with self._feed_lock:
             if self._feed is not None:
                 task = self._feed.task
@@ -221,8 +234,15 @@ class LocalMediaSource:
                 self._feed = None
 
     async def _handle(self, request):
-        async with self._subscribe() as queue:
-            return await _stream_response(request, queue, audio_enabled=self._audio)
+        task = asyncio.current_task()
+        self._http_streams.add(task)
+        try:
+            async with self._subscribe() as queue:
+                return await _stream_response(request, queue, audio_enabled=self._audio)
+        except TalkbackError as error:
+            raise web.HTTPServiceUnavailable(text=str(error)) from None
+        finally:
+            self._http_streams.discard(task)
 
     @asynccontextmanager
     async def open_speaker(self):
@@ -249,6 +269,8 @@ class LocalMediaSource:
         if not self._talkback:
             raise TalkbackError("Talkback is disabled for this stream")
         async with self._talkback_lock:
+            if self._paused:
+                raise TalkbackError("Camera privacy mode is active")
             feed = self._feed
             if feed is None or not feed.subscribers or feed.video is None:
                 raise TalkbackError("Open the live video before starting talkback")
@@ -259,7 +281,7 @@ class LocalMediaSource:
                 await video.start_speaker()
             except (CS2Error, TimeoutError, OSError) as error:
                 raise TalkbackError("Could not start the speaker") from error
-            if self._feed is not feed or feed.video is not video or not feed.subscribers:
+            if self._paused or self._feed is not feed or feed.video is not video or not feed.subscribers:
                 try:
                     await video.stop_speaker()
                 except (CS2Error, TimeoutError, OSError):
@@ -277,7 +299,7 @@ class LocalMediaSource:
             raise TalkbackError("Invalid Opus audio frame")
         async with self._talkback_lock:
             feed = self._feed
-            if feed is None or feed.talkback_token != token or feed.video is None:
+            if self._paused or feed is None or feed.talkback_token != token or feed.video is None:
                 raise TalkbackError("Talkback is no longer active")
             if monotonic() - (feed.talkback_last_packet or 0) > _TALKBACK_DEADMAN_SECONDS:
                 raise TalkbackError("Talkback timed out; press and hold again")
@@ -333,6 +355,8 @@ class LocalMediaSource:
     async def _subscribe(self):
         queue = asyncio.Queue(maxsize=16)
         async with self._feed_lock:
+            if self._paused:
+                raise TalkbackError("Camera privacy mode is active")
             feed = self._feed
             if feed is None or feed.task.done():
                 feed = self._feed = _Feed()

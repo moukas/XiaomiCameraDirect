@@ -10,7 +10,7 @@ import voluptuous as vol
 
 from .const import (
     AW300_AUDIO, AW300_MODEL, C201_AUDIO, C201_MODEL, C302_AUDIO, C302_MODEL, C302_SPEAKER, C400_AUDIO, C400_LOW_RESOLUTION,
-    C400_MODEL, C701_AUDIO, C701_MODEL, DOMAIN, NAME, NATIVE_VIDEO,
+    C400_MODEL, C701_AUDIO, C701_MODEL, C701_SPEAKER, DOMAIN, NAME, NATIVE_VIDEO,
 )
 from .inventory import QUALITY, account_cameras, excluded_camera_ids, resolve_cameras
 from .xiaomi_direct.account import AccountChallenge, AccountError, XiaomiAccount, create_client_session
@@ -165,6 +165,8 @@ class DirectCameraOptionsFlow(OptionsFlowWithReload):
             if c701s:
                 audio = [key for key in options.get(C701_AUDIO, ()) if key in c701s]
                 fields[vol.Optional(C701_AUDIO, default=audio)] = cv.multi_select(c701s)
+                speakers = [key for key in options.get(C701_SPEAKER, ()) if key in c701s]
+                fields[vol.Optional(C701_SPEAKER, default=speakers)] = cv.multi_select(c701s)
             c400s = {item["device_id"]: item["name"] for item in cameras if item["model"] == C400_MODEL}
             if c400s:
                 audio = [key for key in options.get(C400_AUDIO, ()) if key in c400s]

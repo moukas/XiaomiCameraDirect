@@ -1,4 +1,4 @@
-"""Recognize people and animals in the C302 stream on the Home Assistant host."""
+"""Recognize people and animals in a local stream on the Home Assistant host."""
 
 import asyncio
 from contextlib import aclosing
@@ -12,7 +12,7 @@ from homeassistant.core import callback
 from homeassistant.requirements import RequirementsNotFound, async_process_requirements
 
 from .const import DOMAIN
-from .inventory import camera_device_info
+from .inventory import camera_device_info, camera_feature_id, camera_stream_id
 from .video_frames import async_video_frames
 
 
@@ -73,7 +73,7 @@ class CameraObjectDetection:
     def __init__(self, hass, entry, camera):
         self._hass = hass
         self._entry = entry
-        self._camera_key = f"xiaomi_direct_camera_{camera['device_id']}"
+        self._camera_key = camera_stream_id(camera["model"], camera["device_id"])
         self._task = None
         self._sensors = set()
 
@@ -99,10 +99,10 @@ class CameraObjectDetection:
             await async_process_requirements(self._hass, DOMAIN, [_MODEL_RUNTIME], is_built_in=False)
             classifier = await self._hass.async_add_executor_job(ImageClassifier, model)
         except (OSError, ValueError, ImportError, RequirementsNotFound) as err:
-            _LOGGER.warning("C302 object detection unavailable: %s", err)
+            _LOGGER.warning("Camera object detection unavailable: %s", err)
             return
         except Exception:
-            _LOGGER.exception("Could not load the C302 object detection model")
+            _LOGGER.exception("Could not load the camera object detection model")
             return
 
         ffmpeg = get_ffmpeg_manager(self._hass).binary
@@ -122,7 +122,7 @@ class CameraObjectDetection:
                                 detected = await self._hass.async_add_executor_job(classifier.detect, frame)
                             except Exception:
                                 if not inference_failed:
-                                    _LOGGER.exception("C302 object inference failed")
+                                    _LOGGER.exception("Camera object inference failed")
                                 inference_failed = True
                                 break
                             inference_failed = False
@@ -139,7 +139,7 @@ class CameraObjectDetection:
 
 
 class CameraObjectSensor(BinarySensorEntity):
-    """Report one object category from the shared C302 detector."""
+    """Report one object category from the shared camera detector."""
 
     _attr_device_class = BinarySensorDeviceClass.OCCUPANCY
     _attr_has_entity_name = True
@@ -155,7 +155,7 @@ class CameraObjectSensor(BinarySensorEntity):
         self._attr_translation_key = key
         self._attr_icon = OBJECT_ICONS[key]
         device_id = camera["device_id"]
-        self._attr_unique_id = f"xiaomi_direct_c302n_{device_id}_{key}"
+        self._attr_unique_id = camera_feature_id(camera, key)
         self._attr_device_info = camera_device_info(camera["name"], device_id, camera["model"])
 
     async def async_added_to_hass(self):

@@ -229,6 +229,8 @@ Společný postup každé karty: doložit protokol → fixture/parser → provid
 
 **Přejímka:** validní, prázdná a timeout fixture + jeden modelově korelovaný živý výpis. Bez doloženého kanálu skončit výzkumným výsledkem a nepřidávat fungující UI seznam.
 
+**C302 (`xiaomi.camera.c302n`, `5.3.2_0016`):** Kamera hlásí připravenou 64GB kartu. Uživatel 2. 12. 2026 přehrál dnešní SD klip v Xiaomi Home. [Ověření kamery a režimu ukládání](HA-DIRECT-PILOT.md#režim-záznamu-na-sd). Metadata firmwaru potvrdila verzi bez adresy obrazu a místní dotaz `DeviceInfo` skončil chybou CS2 bez odpovědi. Veřejný referenční klient uvádí výpis klipů pro jiné modely. Kanál pro index C302 zůstává nedoložený (`channel_unverified`). Požadavek na výpis klipů se neposílal. [Modely v referenčním klientu](https://github.com/lubos-hnanicek/xiaomi-camera-viewer#known-limitations).
+
 ### F07 — Výběr, stažení a přehrání SD klipu
 
 **Závislost:** F06. **Rozsah:** storage provider/API a konzole; HA media browsing jako následný malý podúkol.

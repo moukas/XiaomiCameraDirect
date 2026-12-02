@@ -11,7 +11,7 @@ import sys
 from homeassistant.components.network import async_get_adapters
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import C302_MODEL, C400_MODEL, C701_MODEL, DOMAIN
+from .const import C201_MODEL, C302_MODEL, C400_MODEL, C701_MODEL, DOMAIN
 from .xiaomi_direct.account import XiaomiAccount, create_client_session
 from .xiaomi_direct.cs2_tcp import CS2Error, validate_lan
 
@@ -29,6 +29,16 @@ _NEIGHBOR = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b.*?\b((?:[0-9a-f]{2}[:-]){
 
 def camera_device_info(name, device_id, model):
     return DeviceInfo(identifiers={(DOMAIN, device_id)}, name=name, model=model, manufacturer="Xiaomi")
+
+
+def camera_feature_id(camera, feature):
+    model = camera["model"].rsplit(".", 1)[-1]
+    return f"xiaomi_direct_{model}_{camera['device_id']}_{feature}"
+
+
+def camera_stream_id(model, device_id):
+    identity = "c201" if model == C201_MODEL else "camera"
+    return f"xiaomi_direct_{identity}_{device_id}"
 
 
 def _mac_key(value):

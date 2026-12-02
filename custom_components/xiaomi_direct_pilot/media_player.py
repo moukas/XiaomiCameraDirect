@@ -1,4 +1,4 @@
-"""Play Home Assistant audio clips on an opted-in C302 speaker."""
+"""Play Home Assistant audio clips on opted-in camera speakers."""
 
 import asyncio
 from pathlib import Path
@@ -14,8 +14,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from yarl import URL
 
-from .const import C302_AUDIO, C302_MODEL, C302_SPEAKER
-from .inventory import camera_device_info
+from .const import SPEAKER_OPTIONS
+from .inventory import camera_device_info, camera_stream_id
 from .xiaomi_direct.ha_media import TalkbackError
 from .xiaomi_direct.speaker_audio import FORMATS, MAX_BYTES, PACKET_TIME, encode_clip
 
@@ -27,12 +27,13 @@ _TTS_MEDIA = "media-source://tts/"
 async def async_setup_entry(hass, entry, async_add_entities):
     if entry.data["region"] != "de":
         return
-    enabled = set(entry.options.get(C302_SPEAKER, ())) & set(entry.options.get(C302_AUDIO, ()))
-    async_add_entities([
-        CameraSpeaker(entry.runtime_data, item)
-        for item in entry.runtime_data.cameras
-        if item["model"] == C302_MODEL and item["device_id"] in enabled
-    ])
+    entities = []
+    for item in entry.runtime_data.cameras:
+        if (options := SPEAKER_OPTIONS.get(item["model"])) and all(
+            item["device_id"] in entry.options.get(option, ()) for option in options
+        ):
+            entities.append(CameraSpeaker(entry.runtime_data, item))
+    async_add_entities(entities)
 
 
 def _read_clip(path: Path) -> bytes:
@@ -71,7 +72,7 @@ class CameraSpeaker(MediaPlayerEntity):
     def __init__(self, runtime, item):
         device_id = item["device_id"]
         self._runtime = runtime
-        self._camera_key = f"xiaomi_direct_camera_{device_id}"
+        self._camera_key = camera_stream_id(item["model"], device_id)
         self._attr_unique_id = f"xiaomi_direct_speaker_{device_id}"
         self._attr_device_info = camera_device_info(item["name"], device_id, item["model"])
         self._attr_available = "source_ip" in item

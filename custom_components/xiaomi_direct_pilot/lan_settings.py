@@ -2,13 +2,16 @@
 
 import asyncio
 from datetime import timedelta
+from functools import partial
 
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import Entity, EntityCategory
 
-from .inventory import camera_device_info, local_route
+from .camera_profiles import LAN_PROFILES
+from .inventory import camera_device_info, camera_feature_id, local_route
 from .xiaomi_direct.account import AccountError
-from .xiaomi_direct.miot_lan import MiotLanError
+from .xiaomi_direct.miot_lan import MiotLanError, async_boolean_setting
 
 
 LAN_SETTINGS_SCAN_INTERVAL = timedelta(minutes=1)
@@ -17,10 +20,14 @@ LAN_SETTINGS_SCAN_INTERVAL = timedelta(minutes=1)
 class CameraLanSettings:
     def __init__(self, hass, account, camera):
         self.camera = camera
+        self.profile = LAN_PROFILES[camera["model"]]
         self._hass = hass
         self._account = account
         self._lock = asyncio.Lock()
         self._token = None
+        self._privacy_lock = asyncio.Lock()
+        self._media_blocked = False
+        self._privacy_handler = None
 
     async def async_access(self, operation, value):
         async with self._lock:
@@ -37,6 +44,34 @@ class CameraLanSettings:
                 self._token = None
                 raise
 
+    async def async_access_privacy(self, enabled):
+        """Block HA media before the sleep command. Resume only on confirmed wake."""
+        async with self._privacy_lock:
+            if enabled is True:
+                await self._set_media_blocked(True)
+            active = await self.async_access(
+                partial(async_boolean_setting, "camera_enabled", address=self.profile.switches["camera_enabled"]),
+                None if enabled is None else not enabled,
+            )
+            await self._set_media_blocked(not active)
+            return not active
+
+    async def async_bind_privacy_handler(self, handler):
+        async with self._privacy_lock:
+            self._privacy_handler = handler
+            if self._media_blocked:
+                await handler(True)
+
+    @callback
+    def async_unbind_privacy_handler(self):
+        self._privacy_handler = None
+
+    async def _set_media_blocked(self, blocked):
+        if self._media_blocked != blocked:
+            self._media_blocked = blocked
+            if self._privacy_handler is not None:
+                await self._privacy_handler(blocked)
+
 
 class CameraLanSettingEntity(Entity):
     """Publish the camera's readback and reject an unconfirmed change."""
@@ -46,13 +81,12 @@ class CameraLanSettingEntity(Entity):
     _attr_entity_registry_enabled_default = False
     _attr_available = False
 
-    def __init__(self, settings, suffix, operation):
-        self._settings = settings
-        self._operation = operation
+    def __init__(self, settings, suffix, access):
+        self._access = access
         self._value = None
         camera = settings.camera
         device_id = camera["device_id"]
-        self._attr_unique_id = f"xiaomi_direct_c302n_{device_id}_{suffix}"
+        self._attr_unique_id = camera_feature_id(camera, suffix)
         self._attr_device_info = camera_device_info(camera["name"], device_id, camera["model"])
 
     async def async_update(self):
@@ -73,7 +107,7 @@ class CameraLanSettingEntity(Entity):
 
     async def _refresh(self, value=None):
         try:
-            self._value = await self._settings.async_access(self._operation, value)
+            self._value = await self._access(value)
         except (AccountError, MiotLanError):
             self._attr_available = False
             raise

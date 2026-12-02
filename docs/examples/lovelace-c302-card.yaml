@@ -1,0 +1,59 @@
+# Pro ruční kartu Lovelace. ID entit uprav podle zařízení C302 ve své instalaci.
+type: custom:xiaomi-direct-camera
+entity: camera.xiaomi_c302_direct
+title: Xiaomi C302
+mode: mse
+media: video,audio
+muted: true
+ui: true
+background: false
+push_to_talk: true
+style: '.shortcuts {left: unset; right: 8px; top: 32px}'
+shortcuts:
+  - name: Vlevo
+    icon: mdi:arrow-left
+    service: button.press
+    service_data:
+      entity_id: button.xiaomi_c302_direct_ptz_left
+  - name: Vpravo
+    icon: mdi:arrow-right
+    service: button.press
+    service_data:
+      entity_id: button.xiaomi_c302_direct_ptz_right
+  - name: Nahoru
+    icon: mdi:arrow-up
+    service: button.press
+    service_data:
+      entity_id: button.xiaomi_c302_direct_ptz_up
+  - name: Dolů
+    icon: mdi:arrow-down
+    service: button.press
+    service_data:
+      entity_id: button.xiaomi_c302_direct_ptz_down
+detection_indicators:
+  - entity: binary_sensor.xiaomi_c302_direct_motion
+    name: Pohyb
+    icon: mdi:motion-sensor
+  - entity: binary_sensor.xiaomi_c302_direct_person_detected
+    name: Osoba
+    icon: mdi:account
+  - entity: binary_sensor.xiaomi_c302_direct_animal_detected
+    name: Zvíře
+    icon: mdi:paw
+settings_entities:
+  - entity: switch.xiaomi_c302_direct_indicator_light
+    name: Kontrolka
+  - entity: switch.xiaomi_c302_direct_privacy_mode
+    name: Režim soukromí
+  - entity: select.xiaomi_c302_direct_night_vision_mode
+    name: Noční režim
+  - entity: switch.xiaomi_c302_direct_ai_motion_detection
+    name: Detekce pohybu (AI)
+  - entity: switch.xiaomi_c302_direct_person_detection
+    name: Detekce osob
+  - entity: switch.xiaomi_c302_direct_pet_detection
+    name: Detekce zvířat
+  - entity: sensor.xiaomi_c302_direct_sd_card
+    name: SD karta
+  - entity: select.xiaomi_c302_direct_sd_recording_mode
+    name: Režim záznamu na SD

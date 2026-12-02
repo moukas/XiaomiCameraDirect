@@ -15,8 +15,10 @@ _CLOCK = Fraction(1, 1000)
 class H264Video:
     """Transcode HEVC on demand and pass existing H.264 through unchanged."""
 
-    def __init__(self, video):
+    def __init__(self, video, *, keyframe_interval_ms=None):
         self._video = video
+        self._keyframe_interval_ms = keyframe_interval_ms
+        self._last_keyframe_pts = None
         self._decoder = None
         self._encoder = None
         self._pending = deque()
@@ -50,10 +52,13 @@ class H264Video:
                 encoder.pix_fmt = "yuv420p"
                 encoder.framerate = Fraction(20)
                 encoder.time_base = _CLOCK
-                encoder.options = {
+                options = {
                     "preset": "ultrafast", "tune": "zerolatency", "crf": "22",
                     "x264-params": "keyint=20:min-keyint=20:scenecut=0:repeat-headers=1",
                 }
+                if self._keyframe_interval_ms is not None:
+                    options["forced-idr"] = "1"
+                encoder.options = options
                 encoder.open()
                 self._encoder = encoder
             encoder = self._encoder
@@ -64,11 +69,19 @@ class H264Video:
             picture = picture.reformat(width=encoder.width, height=encoder.height, format=encoder.pix_fmt)
             picture.pts = timestamp
             picture.time_base = _CLOCK
+            if self._keyframe_interval_ms is not None and (
+                self._last_keyframe_pts is None or timestamp - self._last_keyframe_pts >= self._keyframe_interval_ms
+            ):
+                # The camera's frame rate varies, so bound join time using timestamps.
+                picture.pict_type = av.video.frame.PictureType.I
             for encoded in encoder.encode(picture):
+                pts = encoded.pts if encoded.pts is not None else timestamp
+                if encoded.is_keyframe:
+                    self._last_keyframe_pts = pts
                 self._sequence += 1
                 frames.append(VideoFrame(
                     "h264", self._sequence, 0,
-                    self._origin + (encoded.pts if encoded.pts is not None else timestamp),
+                    self._origin + pts,
                     bytes(encoded), encoded.is_keyframe,
                 ))
         return frames

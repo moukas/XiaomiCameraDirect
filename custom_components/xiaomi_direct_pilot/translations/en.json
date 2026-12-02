@@ -54,7 +54,9 @@
       "speaker": { "name": "Speaker" }
     },
     "switch": {
+      "privacy_mode": { "name": "Privacy mode" },
       "indicator_light": { "name": "Indicator light" },
+      "motion_detection": { "name": "Camera motion monitoring" },
       "ai_motion_detection": { "name": "AI motion detection" },
       "human_detection": { "name": "Person detection" },
       "pet_detection": { "name": "Pet detection" }
@@ -63,9 +65,23 @@
       "night_vision_mode": {
         "name": "Night vision mode",
         "state": { "off": "Off", "on": "On", "auto": "Auto" }
+      },
+      "sd_recording_mode": {
+        "name": "SD recording mode",
+        "state": { "motion": "On motion", "continuous": "Continuous", "off": "Off" }
       }
     },
     "sensor": {
+      "sd_card_health": {
+        "name": "SD card",
+        "state": {
+          "ready": "Ready", "missing": "Card not detected", "not_enough_space": "Insufficient space",
+          "card_error": "Card error", "formatting": "Formatting", "ejected": "Ejected",
+          "uninitialized": "Uninitialized", "too_small": "Card too small", "file_error": "File error",
+          "incompatible": "Incompatible card", "unknown_status": "Unknown status",
+          "repairing": "Repairing", "ejecting": "Ejecting"
+        }
+      },
       "night_vision_mode": { "name": "Night vision mode" },
       "sd_card_status": { "name": "SD card status (raw)" },
       "sd_card_total": { "name": "SD total capacity (raw)" },
@@ -93,6 +109,7 @@
           "c201_audio": "C201 microphone (experimental)",
           "c302_audio": "C302 microphone and talkback (experimental)",
           "c302_speaker": "C302 media playback (requires microphone and talkback)",
+          "c701_speaker": "C701 media playback (experimental, requires microphone and talkback)",
           "c701_audio": "C701 microphone and talkback (experimental)",
           "c400_audio": "C400 microphone (experimental)",
           "aw300_audio": "AW300 microphone (experimental)",
